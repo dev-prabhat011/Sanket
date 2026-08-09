@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -8,16 +8,107 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Delete, PhoneCall, Shield } from 'lucide-react-native';
+import {
+  Delete,
+  type LucideIcon,
+  PhoneCall,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldQuestion,
+} from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader, WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
+import {
+  CLASSIFICATION_LABEL,
+  normalizeNumber,
+  REPUTATIONS,
+  type CallerReputation,
+} from '@/lib/callerReputation';
 import { getScenario, SCENARIOS } from '@/lib/scenarios';
 
 interface Key {
   digit: string;
   letters?: string;
+}
+
+type StatusTone = 'idle' | 'analyzing' | 'safe' | 'caution' | 'risk';
+
+interface ScreeningStatus {
+  tone: StatusTone;
+  text: string;
+  Icon: LucideIcon;
+}
+
+type Palette = ReturnType<typeof useColors>;
+
+/** Match a dialled number against the reputation data by its last 10 digits. */
+function findReputation(dialed: string): CallerReputation | null {
+  const digits = normalizeNumber(dialed).slice(-10);
+  if (digits.length < 10) return null;
+  return (
+    REPUTATIONS.find(
+      (entry) => normalizeNumber(entry.number).slice(-10) === digits,
+    ) ?? null
+  );
+}
+
+/**
+ * Live screening state for the number being dialled. It only ever reports what
+ * the reputation data actually knows — an unrecognised number is "analyzing",
+ * never "safe".
+ */
+function screeningStatus(dialed: string): ScreeningStatus {
+  if (dialed.length === 0) {
+    return {
+      tone: 'idle',
+      text: 'CallShield is ready to screen this call',
+      Icon: Shield,
+    };
+  }
+
+  const reputation = findReputation(dialed);
+  if (!reputation) {
+    return {
+      tone: 'analyzing',
+      text: 'Analyzing… caller not recognised yet',
+      Icon: ShieldQuestion,
+    };
+  }
+
+  const tone: StatusTone =
+    reputation.classification === 'SAFE'
+      ? 'safe'
+      : reputation.classification === 'SUSPICIOUS'
+        ? 'caution'
+        : 'risk';
+
+  return {
+    tone,
+    text: `${reputation.name} · ${CLASSIFICATION_LABEL[reputation.classification]} ${reputation.score}/100`,
+    Icon:
+      tone === 'safe'
+        ? ShieldCheck
+        : tone === 'caution'
+          ? ShieldQuestion
+          : ShieldAlert,
+  };
+}
+
+function statusColor(colors: Palette, tone: StatusTone): string {
+  if (tone === 'safe') return colors.success;
+  if (tone === 'risk') return colors.destructive;
+  if (tone === 'analyzing' || tone === 'caution') return colors.warning;
+  return colors.mutedForeground;
+}
+
+function statusSoft(colors: Palette, tone: StatusTone): string {
+  if (tone === 'safe') return colors.successSoft;
+  if (tone === 'risk') return colors.destructiveSoft;
+  if (tone === 'analyzing' || tone === 'caution') return colors.warningSoft;
+  return colors.elevated;
 }
 
 const KEYS: Key[] = [
@@ -42,6 +133,8 @@ export default function KeypadScreen() {
 
   const [dialed, setDialed] = useState<string>('');
   const [scenarioId, setScenarioId] = useState<string>(SCENARIOS[0]!.id);
+
+  const status = useMemo(() => screeningStatus(dialed), [dialed]);
 
   const tap = (style: Haptics.ImpactFeedbackStyle) => {
     if (Platform.OS !== 'web') Haptics.impactAsync(style);
@@ -82,6 +175,22 @@ export default function KeypadScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
+        <View
+          style={[styles.status, { backgroundColor: statusSoft(colors, status.tone) }]}
+          testID="keypad-status"
+        >
+          <status.Icon size={13} color={statusColor(colors, status.tone)} />
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.statusText,
+              { color: statusColor(colors, status.tone) },
+            ]}
+          >
+            {status.text}
+          </Text>
+        </View>
+
         <View style={styles.display}>
           <Text
             numberOfLines={1}
@@ -235,7 +344,23 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 20,
     paddingTop: 18,
-    gap: 20,
+    gap: 16,
+  },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    maxWidth: '100%',
+  },
+  statusText: {
+    flexShrink: 1,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 11.5,
+    letterSpacing: 0.2,
   },
   display: {
     flexDirection: 'row',

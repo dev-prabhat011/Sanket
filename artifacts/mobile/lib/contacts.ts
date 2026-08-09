@@ -10,6 +10,9 @@ export interface Contact {
  */
 export const CONTACTS: Contact[] = [
   { id: 'c1', name: 'Aarav Mehta', number: '+91 98201 44317' },
+  // Saved caller with a known-good reputation, so Contacts can start the safe
+  // leg of the story as well as the call log can.
+  { id: 'c7', name: 'Rahul Sharma', number: '+91 98765 43210' },
   { id: 'c2', name: 'Divya Nair', number: '+91 90040 77218' },
   { id: 'c3', name: 'Mom', number: '+91 98110 20455' },
   { id: 'c4', name: 'Priya Sharma', number: '+91 99871 30926' },

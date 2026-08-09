@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Platform,
   Pressable,
@@ -8,7 +14,15 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Mic, MicOff, PhoneOff, Volume1, Volume2 } from 'lucide-react-native';
+import {
+  ChevronDown,
+  ChevronUp,
+  Mic,
+  MicOff,
+  PhoneOff,
+  Volume1,
+  Volume2,
+} from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +38,11 @@ import {
   type CallRecord,
   type TranscriptLine,
 } from '@/lib/callStorage';
-import { classifyScore, lookupReputation } from '@/lib/callerReputation';
+import {
+  assessCall,
+  lookupReputation,
+  type RiskAssessment,
+} from '@/lib/callerReputation';
 import {
   detectRedFlags,
   scoreFromCategories,
@@ -32,7 +50,12 @@ import {
   type FlagCategory,
 } from '@/lib/detectionEngine';
 import { formatDuration } from '@/lib/format';
-import { getScenario, LINE_INTERVAL_MS } from '@/lib/scenarios';
+import {
+  getScenario,
+  getScenarioForNumber,
+  LINE_INTERVAL_MS,
+  NORMAL_SCENARIO_ID,
+} from '@/lib/scenarios';
 
 /** A flag banner stays on screen for at least this long before being replaced. */
 const BANNER_MIN_MS = 4000;
@@ -51,16 +74,29 @@ export default function LiveCallScreen() {
     direction?: string;
   }>();
 
-  const scenario = getScenario(params.scenarioId);
   const callerName = params.name && params.name.length > 0 ? params.name : null;
-  const callerNumber = params.number || scenario.callerNumber;
-  const direction: CallDirection =
-    params.direction === 'outgoing' ? 'outgoing' : 'incoming';
-  const displayName = callerName ?? callerNumber;
+  const requestedNumber = params.number || null;
 
   // Score reconciliation: a caller with a known reputation never scores lower
   // than that reputation, no matter how innocent the transcript sounds.
-  const reputation = lookupReputation(callerNumber);
+  const reputation = lookupReputation(requestedNumber);
+
+  /**
+   * Pick the conversation. An explicit scenario always wins; otherwise the
+   * script is chosen from the number so a caller never says something that
+   * contradicts their reputation (a safe caller cannot read a scam script).
+   */
+  const scenario = params.scenarioId
+    ? getScenario(params.scenarioId)
+    : (getScenarioForNumber(requestedNumber) ??
+      getScenario(
+        reputation?.classification === 'SAFE' ? NORMAL_SCENARIO_ID : undefined,
+      ));
+
+  const callerNumber = requestedNumber ?? scenario.callerNumber;
+  const direction: CallDirection =
+    params.direction === 'outgoing' ? 'outgoing' : 'incoming';
+  const displayName = callerName ?? reputation?.name ?? callerNumber;
 
   const [elapsed, setElapsed] = useState<number>(0);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
@@ -70,6 +106,7 @@ export default function LiveCallScreen() {
   const [muted, setMuted] = useState<boolean>(false);
   const [speaker, setSpeaker] = useState<boolean>(false);
   const [ended, setEnded] = useState<boolean>(false);
+  const [whyOpen, setWhyOpen] = useState<boolean>(false);
 
   const scrollRef = useRef<ScrollView | null>(null);
   const categoriesRef = useRef<Set<FlagCategory>>(new Set());
@@ -172,6 +209,21 @@ export default function LiveCallScreen() {
     [],
   );
 
+  /* ---------------------------------------------------------- assessment */
+  // The live verdict comes from the same reconciliation the caller report
+  // uses, so the score on this screen is the score the user sees afterwards.
+  const assessment = useMemo(
+    () =>
+      assessCall({
+        number: callerNumber,
+        name: callerName,
+        analyzed: true,
+        transcriptScore: riskScore,
+        transcriptFlags: flags,
+      }),
+    [callerNumber, callerName, riskScore, flags],
+  );
+
   /* ------------------------------------------------------------- end call */
   const endCall = useCallback(async () => {
     if (ended) return;
@@ -181,7 +233,7 @@ export default function LiveCallScreen() {
     }
 
     // Persist the reconciled score so Recents and the caller report agree.
-    const finalScore = Math.max(reputation?.score ?? 0, riskScore);
+    const finalScore = assessment.score ?? riskScore;
 
     const record: CallRecord = {
       id: createId(),
@@ -201,6 +253,7 @@ export default function LiveCallScreen() {
     router.replace(`/call/${record.id}`);
   }, [
     addCall,
+    assessment,
     callerName,
     callerNumber,
     direction,
@@ -208,7 +261,6 @@ export default function LiveCallScreen() {
     ended,
     flags,
     lines,
-    reputation,
     riskScore,
     router,
   ]);
@@ -216,11 +268,13 @@ export default function LiveCallScreen() {
   const topInset = Platform.OS === 'web' ? WEB_TOP_INSET : insets.top;
   const bottomInset =
     Platform.OS === 'web' ? WEB_BOTTOM_INSET : Math.max(insets.bottom, 12);
-  // Same reconciliation and the same classification thresholds the caller
-  // report uses, so a caller never changes verdict between the two screens.
-  const displayScore = Math.max(reputation?.score ?? 0, riskScore);
-  const classification = classifyScore(displayScore);
+
+  const displayScore = assessment.score ?? 0;
+  const classification = assessment.classification;
   const danger = classification === 'LIKELY_FRAUD';
+  const risky = danger || classification === 'SUSPICIOUS';
+  const reason = riskReason(assessment);
+  const evidence = assessment.signals.slice(0, 3);
 
   return (
     <View
@@ -243,7 +297,7 @@ export default function LiveCallScreen() {
         >
           <Avatar
             label={displayName}
-            size={92}
+            size={risky ? 72 : 92}
             color={danger ? '#7F1D1D' : undefined}
           />
         </View>
@@ -263,13 +317,92 @@ export default function LiveCallScreen() {
         </Text>
       </View>
 
-      {/* -------------------------------------------------------- risk meter */}
+      {/* --------------------------------------------------- CallShield block */}
       <View style={styles.meterWrap}>
         <RiskScoreCard
           score={displayScore}
           classification={classification}
-          size="compact"
+          caption={reason}
+          size={risky ? 'large' : 'compact'}
         />
+
+        {evidence.length > 0 ? (
+          <View style={styles.whyBlock}>
+            <Pressable
+              onPress={() => setWhyOpen((prev) => !prev)}
+              testID="why-toggle"
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.whyToggle,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.whyText, { color: colors.foreground }]}>
+                {whyOpen ? 'Hide evidence' : 'Why?'}
+              </Text>
+              {whyOpen ? (
+                <ChevronUp size={14} color={colors.mutedForeground} />
+              ) : (
+                <ChevronDown size={14} color={colors.mutedForeground} />
+              )}
+            </Pressable>
+
+            {whyOpen ? (
+              <View
+                style={[
+                  styles.evidence,
+                  {
+                    backgroundColor: colors.elevated,
+                    borderColor: colors.border,
+                    borderRadius: colors.radius,
+                  },
+                ]}
+                testID="why-evidence"
+              >
+                {evidence.map((signal) => (
+                  <View key={signal.id} style={styles.evidenceRow}>
+                    <View
+                      style={[
+                        styles.evidencePip,
+                        {
+                          backgroundColor:
+                            signal.tone === 'critical'
+                              ? colors.destructive
+                              : signal.tone === 'caution'
+                                ? colors.warning
+                                : colors.success,
+                        },
+                      ]}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.evidenceLabel,
+                        { color: colors.foreground },
+                      ]}
+                    >
+                      {signal.label}
+                    </Text>
+                    {signal.weight !== null ? (
+                      <Text
+                        style={[
+                          styles.evidenceWeight,
+                          { color: colors.mutedForeground },
+                        ]}
+                      >
+                        +{signal.weight}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       {/* ------------------------------------------------------- flag banner */}
@@ -394,6 +527,27 @@ export default function LiveCallScreen() {
   );
 }
 
+/**
+ * One-line reason shown inside the risk card, assembled from the evidence the
+ * assessment already carries — never free text about signals it does not have.
+ */
+function riskReason(assessment: RiskAssessment): string {
+  const { classification, signals } = assessment;
+
+  if (classification === 'LIKELY_FRAUD') {
+    const critical = signals.filter((signal) => signal.tone === 'critical');
+    if (critical.length > 1) return 'Multiple fraud signals detected';
+    return critical[0]?.label ?? 'Fraud signals detected on this call';
+  }
+
+  if (classification === 'SUSPICIOUS') {
+    const weighted = signals.find((signal) => signal.weight !== null);
+    return weighted?.label ?? 'Warning signs on this caller';
+  }
+
+  return 'No warning signs on this caller';
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -425,14 +579,59 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   meterWrap: {
-    marginTop: 20,
+    marginTop: 16,
+    gap: 8,
+  },
+  whyBlock: {
+    gap: 8,
+  },
+  whyToggle: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  whyText: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+  },
+  evidence: {
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 8,
+  },
+  evidenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  evidencePip: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+  },
+  evidenceLabel: {
+    flex: 1,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+  },
+  evidenceWeight: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
   },
   bannerWrap: {
-    marginTop: 14,
+    marginTop: 12,
   },
   transcript: {
     flex: 1,
-    marginTop: 14,
+    minHeight: 96,
+    marginTop: 12,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },

@@ -1,0 +1,1 @@
+- [CallShield risk rendering](callshield-risk-rendering.md) — every screen must derive a caller's verdict from the shared assessment + shared score components, never its own arithmetic.

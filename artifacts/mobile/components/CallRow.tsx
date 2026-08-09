@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, ShieldOff } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react-native';
 import { Avatar } from '@/components/Avatar';
+import { RiskBadge } from '@/components/RiskBadge';
+import { assessCall } from '@/lib/callerReputation';
 import type { CallRecord } from '@/lib/callStorage';
 import { formatDurationLabel, formatShortTimestamp } from '@/lib/format';
 
@@ -13,8 +15,26 @@ interface CallRowProps {
 
 export function CallRow({ call, onPress }: CallRowProps) {
   const colors = useColors();
-  const display = call.name ?? call.number;
   const missed = call.direction === 'missed';
+
+  // Same assessment the caller report renders, so the badge on this row and
+  // the score on the detail screen can never disagree. Calls the app has no
+  // data for stay unscored and render as an ordinary call-log row.
+  const assessment = useMemo(
+    () =>
+      assessCall({
+        number: call.number,
+        name: call.name,
+        analyzed: call.analyzed,
+        transcriptScore: call.riskScore,
+        transcriptFlags: call.flags,
+      }),
+    [call],
+  );
+
+  const classification = assessment.scored ? assessment.classification : null;
+  const fraud = classification === 'LIKELY_FRAUD';
+  const display = call.name ?? assessment.displayName;
 
   const DirectionIcon = call.direction === 'outgoing' ? ArrowUpRight : ArrowDownLeft;
   const directionColor = missed ? colors.destructive : colors.mutedForeground;
@@ -27,40 +47,24 @@ export function CallRow({ call, onPress }: CallRowProps) {
         styles.row,
         {
           backgroundColor: colors.card,
-          borderColor: call.flagged ? 'rgba(239,68,68,0.35)' : colors.border,
+          borderColor: fraud ? 'rgba(239,68,68,0.35)' : colors.border,
           borderRadius: colors.radius,
         },
         pressed && styles.pressed,
       ]}
     >
-      <Avatar
-        label={display}
-        size={46}
-        color={call.flagged ? '#7F1D1D' : undefined}
-      />
+      <Avatar label={display} size={46} color={fraud ? '#7F1D1D' : undefined} />
 
       <View style={styles.body}>
-        <View style={styles.nameRow}>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.name,
-              { color: missed ? colors.destructive : colors.foreground },
-            ]}
-          >
-            {display}
-          </Text>
-          {call.flagged ? (
-            <View
-              style={[styles.badge, { backgroundColor: colors.destructiveSoft }]}
-            >
-              <ShieldOff size={11} color={colors.destructive} />
-              <Text style={[styles.badgeText, { color: colors.destructive }]}>
-                Flagged
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.name,
+            { color: missed ? colors.destructive : colors.foreground },
+          ]}
+        >
+          {display}
+        </Text>
 
         <View style={styles.metaRow}>
           <DirectionIcon size={13} color={directionColor} />
@@ -69,18 +73,22 @@ export function CallRow({ call, onPress }: CallRowProps) {
               ? 'Missed'
               : formatDurationLabel(call.durationSec)}
           </Text>
-          {call.name ? (
-            <>
-              <View style={[styles.dot, { backgroundColor: colors.border }]} />
-              <Text
-                numberOfLines={1}
-                style={[styles.meta, { color: colors.mutedForeground }]}
-              >
-                {call.number}
-              </Text>
-            </>
-          ) : null}
+          <View style={[styles.dot, { backgroundColor: colors.border }]} />
+          <Text
+            numberOfLines={1}
+            style={[styles.meta, { color: colors.mutedForeground }]}
+          >
+            {call.number}
+          </Text>
         </View>
+
+        {classification ? (
+          <RiskBadge
+            classification={classification}
+            score={assessment.score}
+            compact
+          />
+        ) : null}
       </View>
 
       <View style={styles.tail}>
@@ -108,28 +116,10 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 5,
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   name: {
     flexShrink: 1,
     fontFamily: 'Inter_600SemiBold',
     fontSize: 16,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  badgeText: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 10,
-    letterSpacing: 0.3,
   },
   metaRow: {
     flexDirection: 'row',

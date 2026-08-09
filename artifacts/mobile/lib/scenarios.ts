@@ -19,8 +19,24 @@ export interface Scenario {
 export const LINE_INTERVAL_MS = 2500;
 
 export const NORMAL_SCENARIO_ID = 'normal';
+export const LOAN_SCAM_SCENARIO_ID = 'loan_scam';
 
 export const SCENARIOS: Scenario[] = [
+  {
+    id: LOAN_SCAM_SCENARIO_ID,
+    label: 'Instant Loan Scam',
+    // Matches the QuickLoan Services entry in the caller reputation data, so a
+    // live call from this number and its recorded caller report agree.
+    callerName: 'QuickLoan Services',
+    callerNumber: '+91 99887 77665',
+    lines: [
+      'Congratulations sir, you are pre-approved for an instant loan of five lakh rupees.',
+      'The amount can be released to your account today, no documents and no branch visit.',
+      'You only need to clear a small processing fee of two thousand rupees to unlock it.',
+      'I have sent an OTP to your phone — please read it out so I can confirm the disbursal.',
+      'This approval is only valid within the next ten minutes, so please hurry.',
+    ],
+  },
   {
     id: 'bank_otp',
     label: 'Bank OTP Scam',
@@ -74,4 +90,22 @@ export const SCENARIOS: Scenario[] = [
 
 export function getScenario(id: string | undefined): Scenario {
   return SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]!;
+}
+
+/**
+ * The scenario scripted for a specific caller, or null when that number has no
+ * script. Used when a call is placed without naming a scenario (for example
+ * "Call Anyway" from a caller report) so the conversation matches the caller.
+ */
+export function getScenarioForNumber(
+  number: string | null | undefined,
+): Scenario | null {
+  if (!number) return null;
+  const digits = number.replace(/\D/g, '').slice(-10);
+  if (digits.length < 10) return null;
+  return (
+    SCENARIOS.find(
+      (s) => s.callerNumber.replace(/\D/g, '').slice(-10) === digits,
+    ) ?? null
+  );
 }

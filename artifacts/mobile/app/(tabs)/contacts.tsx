@@ -13,9 +13,34 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
+import { RiskBadge } from '@/components/RiskBadge';
 import { ScreenHeader, WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
+import { lookupReputation } from '@/lib/callerReputation';
 import { CONTACTS, type Contact } from '@/lib/contacts';
 import { NORMAL_SCENARIO_ID } from '@/lib/scenarios';
+
+/**
+ * Inline trust label for a saved contact.
+ *
+ * A saved number is trusted by default; when CallShield also has reputation
+ * data for it, that verdict and its score win.
+ */
+function trustFor(contact: Contact) {
+  const reputation = lookupReputation(contact.number);
+  if (!reputation) {
+    return { classification: 'SAFE' as const, label: 'Trusted', score: null };
+  }
+  return {
+    classification: reputation.classification,
+    label:
+      reputation.classification === 'SAFE'
+        ? 'Trusted'
+        : reputation.classification === 'SUSPICIOUS'
+          ? 'Suspicious'
+          : 'High risk',
+    score: reputation.score,
+  };
+}
 
 export default function ContactsScreen() {
   const colors = useColors();
@@ -52,7 +77,9 @@ export default function ContactsScreen() {
         contentContainerStyle={[styles.list, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const trust = trustFor(item);
+          return (
           <View
             style={[
               styles.row,
@@ -68,9 +95,20 @@ export default function ContactsScreen() {
               <Text style={[styles.name, { color: colors.foreground }]}>
                 {item.name}
               </Text>
-              <Text style={[styles.number, { color: colors.mutedForeground }]}>
-                {item.number}
-              </Text>
+              <View style={styles.metaRow}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.number, { color: colors.mutedForeground }]}
+                >
+                  {item.number}
+                </Text>
+                <RiskBadge
+                  classification={trust.classification}
+                  score={trust.score}
+                  label={trust.label}
+                  compact
+                />
+              </View>
             </View>
 
             <Pressable
@@ -86,7 +124,8 @@ export default function ContactsScreen() {
               <Phone size={17} color={colors.success} />
             </Pressable>
           </View>
-        )}
+          );
+        }}
       />
     </View>
   );
@@ -112,7 +151,12 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    gap: 3,
+    gap: 5,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   name: {
     fontFamily: 'Inter_600SemiBold',

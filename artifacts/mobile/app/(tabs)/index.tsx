@@ -14,8 +14,13 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CallRow } from '@/components/CallRow';
+import {
+  ProtectionSummary,
+  type ProtectionStats,
+} from '@/components/ProtectionSummary';
 import { ScreenHeader, WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
 import { useCallHistory } from '@/context/CallHistoryContext';
+import { assessCall } from '@/lib/callerReputation';
 
 export default function RecentsScreen() {
   const colors = useColors();
@@ -23,10 +28,29 @@ export default function RecentsScreen() {
   const insets = useSafeAreaInsets();
   const { calls, loading, resetHistory } = useCallHistory();
 
-  const flaggedCount = useMemo(
-    () => calls.filter((call) => call.flagged).length,
-    [calls],
-  );
+  // Counted from the real call log, using the same assessment the caller
+  // report uses — the summary can never disagree with the rows beneath it.
+  const stats = useMemo<ProtectionStats>(() => {
+    let analyzed = 0;
+    let threats = 0;
+    let cleared = 0;
+
+    for (const call of calls) {
+      const assessment = assessCall({
+        number: call.number,
+        name: call.name,
+        analyzed: call.analyzed,
+        transcriptScore: call.riskScore,
+        transcriptFlags: call.flags,
+      });
+      if (!assessment.scored) continue;
+      analyzed += 1;
+      if (assessment.classification === 'LIKELY_FRAUD') threats += 1;
+      else if (assessment.classification === 'SAFE') cleared += 1;
+    }
+
+    return { analyzed, threats, cleared };
+  }, [calls]);
 
   const bottomPad =
     (Platform.OS === 'web' ? WEB_BOTTOM_INSET : insets.bottom) + 70;
@@ -35,11 +59,7 @@ export default function RecentsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title="Recents"
-        subtitle={
-          flaggedCount > 0
-            ? `${flaggedCount} call${flaggedCount > 1 ? 's' : ''} flagged as fraud`
-            : 'Screened on-device, nothing leaves your phone'
-        }
+        subtitle="Screened on-device, nothing leaves your phone"
         right={
           <Pressable
             onPress={() => {
@@ -79,6 +99,13 @@ export default function RecentsScreen() {
           ]}
           scrollEnabled={calls.length > 0}
           showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            calls.length > 0 ? (
+              <View style={styles.summaryWrap}>
+                <ProtectionSummary stats={stats} />
+              </View>
+            ) : null
+          }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           renderItem={({ item }) => (
             <CallRow
@@ -127,6 +154,9 @@ const styles = StyleSheet.create({
   },
   listEmpty: {
     flexGrow: 1,
+  },
+  summaryWrap: {
+    paddingBottom: 14,
   },
   separator: {
     height: 10,
