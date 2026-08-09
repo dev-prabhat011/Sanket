@@ -1,0 +1,123 @@
+You are building **CallShield**, a mobile phone-dialer app with built-in real-time fraud call detection, for a live hackathon demo. Build a complete, realistic dialer experience — not a single-purpose demo screen. It should feel like a real phone app that happens to have a fraud-detection layer built in, similar to how Truecaller or Google's Phone app adds features on top of standard dialer functionality.
+
+### Tech stack
+- React Native with Expo (managed workflow)
+- `@react-navigation/native` + `@react-navigation/bottom-tabs` for the main tab navigation
+- `@react-native-async-storage/async-storage` for local, on-device persistence of call history (this stays 100% on-device — no backend, this is still core to the privacy pitch)
+- No backend, no remote database, no API keys, no third-party auth, no cloud sync of any kind — call history and everything else lives only in the app's local storage on the phone
+- Basic `StyleSheet` styling, no heavy UI library — build custom components so it looks intentional, not templated
+
+### App structure — bottom tab navigation with 3 tabs (like a real phone app)
+
+**Tab 1: Recents** (default landing tab)
+- List of past calls, most recent first. Seed with a handful of realistic mock entries on first load (mix of normal calls — "Mom", "Rahul", unknown numbers — with varied timestamps/durations) so the list doesn't look empty
+- Each row: caller name or number, call type icon (incoming ↙ / outgoing ↗ / missed ↖ in red), timestamp (e.g. "Today, 2:14 PM"), duration
+- Any call that was flagged as fraud (from a simulated call, see below) shows a red shield/warning badge on its row and "Flagged" label
+- Tapping a flagged entry opens the **Call Detail screen** (transcript + flags + verdict, same content as the old Summary screen)
+- Tapping a normal entry opens a simple detail view (caller info, time, duration — no fraud content)
+- New simulated calls get added to the top of this list when they end, and persist across app reloads via AsyncStorage
+
+**Tab 2: Contacts**
+- Simple list of ~6 mock contacts (name + number), alphabetically sorted, with a small circular avatar placeholder (initials on a colored background)
+- Each row has a call icon button — tapping it starts a **simulated normal call** (use the "Normal Call" transcript from the scenarios list below) to demonstrate the detection engine correctly does NOT flag legitimate calls
+- This proves the "doesn't false-positive on real contacts" story if asked in the demo
+
+**Tab 3: Keypad**
+- Realistic number pad UI (1–9, *, 0, #) with letters under numbers like a real dialer, a text display of the number being typed, backspace button
+- Below the keypad: a "Simulate Incoming Call" section with a scenario picker (dropdown or horizontal chip selector) with the 4 scenarios listed below, and a green call button that starts the **Live Call screen** using the selected scenario
+- This is where you'll run the live demo from — make this feel like a natural, integrated part of the dialer rather than a bolted-on debug panel
+
+### Live Call screen (full-screen, not a tab — pushed on top of the tab navigator)
+- Realistic in-call UI: large circular avatar placeholder, caller name/number, call timer counting up (mm:ss)
+- Transcript panel below, scenario's lines streaming in one at a time every 2.5 seconds, auto-scrolling
+- Risk meter: horizontal pill-shaped bar, 0–100, smooth color gradient green → amber → red as it fills
+- Flag banner: slides in when a red flag is detected (category + specific suggested action + dismiss button), stays visible at least 4 seconds, real in-call-alert look (rounded, shadowed, warning icon)
+- Standard call control buttons at the bottom (mute/speaker/end call icons — only "End Call" needs to be functional, the rest can be visual only)
+- On "End Call": save this call to the Recents list via AsyncStorage (with a flag if risk score crossed 50) and navigate to the Call Detail screen
+
+### Call Detail screen (reached from Recents or right after ending a call)
+- Verdict headline: "⚠️ This call showed signs of fraud" (red) or "✅ No red flags detected" (green)
+- Caller info, timestamp, duration
+- List of all flags raised (category + the suggested action shown live)
+- Full transcript with flag-triggering lines highlighted
+- Back button to return to Recents
+
+### Detection engine — standalone module `detectionEngine.js`
+Function `detectRedFlags(line)` returns triggered flag objects for that line, checked case-insensitively against:
+
+1. **OTP/PIN request** — "OTP", "one time password", "PIN", "CVV", "verification code", "share the code" → weight 30 → "No bank or government body will ever ask for your OTP or PIN. Hang up and call your bank's official number directly."
+2. **Urgency/fear** — "arrest", "police", "legal action", "blocked", "within", "suspended", "warrant" → weight 15 → "Scammers create false urgency. No legitimate agency demands instant action by phone."
+3. **Impersonation + request** — "this is from [bank/RBI/income tax/customs]" near a money/info request → weight 20 → "Verify independently — call back using the number from their official website, not one given on this call."
+4. **Remote access** — "AnyDesk", "TeamViewer", "install this app", "screen share", "remote access" → weight 25 → "Never install remote-access software during an unsolicited call."
+5. **Payment pressure** — "transfer to this account", "pay a fine", "refundable deposit", "pay via UPI", "processing fee" → weight 20 → "Legitimate refunds are never collected by asking you to pay first. Do not transfer anything."
+6. **Too good to be true** — "you've won", "lottery", "prize", "claim your reward" → weight 15 → "Unsolicited prize claims asking for payment or details first are a classic scam pattern."
+
+Risk score = sum of weights of unique categories triggered, capped at 100. Flag threshold for marking a call "fraud" in Recents/Detail: risk score ≥ 50.
+
+### Demo scenario transcripts (hardcoded arrays, streamed one line per 2.5s)
+
+**Bank OTP Scam**
+```
+"Hello, this is calling from your bank's security department."
+"We've detected suspicious activity on your account just now."
+"To verify your identity, can you tell me the OTP that was just sent to your phone?"
+"If you don't do this within the next 5 minutes, your account will be permanently blocked."
+"Sir, please hurry, I need that code right now."
+```
+
+**Customs/Courier Fine Scam**
+```
+"Hello, this is from the courier service regarding a package addressed to you."
+"Your package has been held at customs due to a violation."
+"To release it, you need to pay a small processing fee via UPI right now."
+"If not paid within 30 minutes, legal action will be taken against you."
+```
+
+**Tech Support Remote Access Scam**
+```
+"Hello, I'm calling from technical support, we've detected a virus on your computer."
+"To fix this, I need you to install AnyDesk so I can access your screen remotely."
+"Once installed, please share the access code with me."
+"This is urgent, your data could be compromised if we don't act now."
+```
+
+**Normal Call (no fraud)** — also used automatically when calling from Contacts
+```
+"Hey, it's me, just calling to check what time we're meeting for lunch."
+"I was thinking that new place near the mall, around 1pm?"
+"Let me know if that works, otherwise we can push it to 1:30."
+"Alright, see you then, bye!"
+```
+
+### Visual design requirements
+- Dark theme throughout: near-black background (`#0B0E14` or similar)
+- One confident accent color for CTAs, active tab, and the risk meter's safe end (e.g. `#3B82F6` blue) — used consistently
+- Bottom tab bar styled to resemble a real phone app's tab bar (icons + labels, active tab highlighted)
+- Risk meter and flag banners as described in the Live Call section — real in-call-alert look, not default components
+- Avatars: simple colored circles with initials, consistent color per contact/caller
+- Typography with clear hierarchy (large caller name/timer, medium transcript, smaller metadata)
+- Generous spacing, rounded corners, soft shadows on cards/rows — should look like a shipped app, not a wireframe
+- This app WILL be demoed live to an audience — visual polish matters as much as functionality
+
+### Explicitly still out of scope (these are OS-level constraints, not Replit limitations)
+- No real microphone input or speech-to-text — transcript streaming is simulated/scripted
+- No real telephony/call access (iOS and Android don't allow third-party apps to tap live call audio — this would need native `CallScreeningService` on Android in a real build, which isn't feasible in a hackathon session)
+- No real contacts access (`expo-contacts` permission) — use the mocked contact list
+- Everything else — call log, contacts UI, keypad, tab navigation, local persistence — should be built as fully and realistically as a real dialer app
+
+### Build style
+- Organize by screen: `screens/RecentsScreen.js`, `screens/ContactsScreen.js`, `screens/KeypadScreen.js`, `screens/LiveCallScreen.js`, `screens/CallDetailScreen.js`, plus `detectionEngine.js` and `navigation/` setup — do not put everything in one file
+- Comment the detection engine and the AsyncStorage read/write logic clearly
+
+### Demo plan for reference (for you to run live, agent doesn't need to build this part)
+Live demo: go to Keypad tab → select "Bank OTP Scam" → Simulate Incoming Call → let the flag trigger on the OTP line → End Call → show it now appears flagged at the top of Recents. That's your full-circle demo in under a minute.
+
+### Acceptance checklist
+- [ ] All 3 tabs work and navigate correctly
+- [ ] Recents list persists after reloading the app (AsyncStorage working)
+- [ ] Calling a Contact runs the Normal Call scenario and does NOT get flagged
+- [ ] Bank OTP Scam scenario correctly triggers the OTP flag, updates risk meter, and marks the call as flagged in Recents afterward
+- [ ] Call Detail screen shows correct transcript, flags, and verdict for both flagged and normal calls
+- [ ] App looks like a polished, realistic phone dialer, not a bare-bones prototype
+
+Build this fully now.

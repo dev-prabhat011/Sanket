@@ -1,0 +1,327 @@
+/**
+ * CallShield — fraud detection engine
+ * ===================================
+ *
+ * This module is deliberately standalone and dependency-free so it can be
+ * reasoned about (and unit-tested) in isolation from any UI code.
+ *
+ * How it works
+ * ------------
+ * `detectRedFlags(line, priorLines)` inspects a single transcript line and
+ * returns every red-flag category that line triggers. Matching is
+ * case-insensitive and uses word boundaries, so "shipping" does not match the
+ * keyword "pin" and "code" does not match "codes of conduct" style noise.
+ *
+ * Each category carries a numeric `weight`. A call's risk score is the sum of
+ * the weights of the UNIQUE categories triggered across the whole call, capped
+ * at 100 (see `scoreFromCategories`). A call is marked as fraud when the score
+ * reaches `FRAUD_THRESHOLD` (50).
+ *
+ * The "impersonation" category is the only stateful one: an impersonation
+ * claim ("this is calling from your bank...") is only a red flag when it sits
+ * NEAR a money or information request. Scammers rarely put both in the same
+ * sentence, so the claim is remembered from earlier lines of the same call via
+ * the `priorLines` argument, and the flag fires on the line that actually
+ * makes the ask.
+ */
+
+export type FlagCategory =
+  | 'otp'
+  | 'urgency'
+  | 'impersonation'
+  | 'remote_access'
+  | 'payment'
+  | 'too_good';
+
+export interface FlagDefinition {
+  category: FlagCategory;
+  /** Short human label shown in the UI (banner, detail list). */
+  label: string;
+  /** Contribution to the 0-100 risk score. Counted once per call. */
+  weight: number;
+  /** Concrete, actionable advice shown to the user while the call is live. */
+  action: string;
+}
+
+export interface DetectedFlag extends FlagDefinition {
+  /** The exact phrase in the transcript that triggered this flag. */
+  matched: string;
+}
+
+/** A call is treated as fraudulent once its risk score reaches this value. */
+export const FRAUD_THRESHOLD = 50;
+
+/* -------------------------------------------------------------------------- */
+/* Keyword tables                                                             */
+/* -------------------------------------------------------------------------- */
+
+interface CategoryRule extends FlagDefinition {
+  keywords: string[];
+  patterns?: RegExp[];
+}
+
+const RULES: CategoryRule[] = [
+  {
+    category: 'otp',
+    label: 'OTP / PIN request',
+    weight: 30,
+    action:
+      "No bank or government body will ever ask for your OTP or PIN. Hang up and call your bank's official number directly.",
+    keywords: [
+      'otp',
+      'one time password',
+      'one-time password',
+      'pin',
+      'cvv',
+      'verification code',
+      'share the code',
+    ],
+    // Catches "share the access code", "share your verification code", etc.
+    patterns: [/\bshare\s+(?:the|your)\s+(?:\w+\s+){0,2}code\b/i],
+  },
+  {
+    category: 'urgency',
+    label: 'Urgency & fear pressure',
+    weight: 15,
+    action:
+      'Scammers create false urgency. No legitimate agency demands instant action by phone.',
+    keywords: [
+      'arrest',
+      'police',
+      'legal action',
+      'blocked',
+      'within',
+      'suspended',
+      'warrant',
+    ],
+  },
+  {
+    category: 'impersonation',
+    label: 'Impersonation + request',
+    weight: 20,
+    action:
+      'Verify independently — call back using the number from their official website, not one given on this call.',
+    keywords: [], // handled by the dedicated check below
+  },
+  {
+    category: 'remote_access',
+    label: 'Remote access attempt',
+    weight: 25,
+    action: 'Never install remote-access software during an unsolicited call.',
+    keywords: [
+      'anydesk',
+      'teamviewer',
+      'install this app',
+      'screen share',
+      'remote access',
+      'access your screen',
+    ],
+  },
+  {
+    category: 'payment',
+    label: 'Payment pressure',
+    weight: 20,
+    action:
+      'Legitimate refunds are never collected by asking you to pay first. Do not transfer anything.',
+    keywords: [
+      'transfer to this account',
+      'pay a fine',
+      'refundable deposit',
+      'pay via upi',
+      'processing fee',
+    ],
+  },
+  {
+    category: 'too_good',
+    label: 'Too good to be true',
+    weight: 15,
+    action:
+      'Unsolicited prize claims asking for payment or details first are a classic scam pattern.',
+    keywords: ["you've won", 'you have won', 'lottery', 'prize', 'claim your reward'],
+  },
+];
+
+/** Phrases that signal the caller is claiming to represent someone. */
+const IMPERSONATION_CUES = [
+  'calling from',
+  'this is from',
+  'this is',
+  'i am from',
+  'on behalf of',
+  'representing',
+];
+
+/** Organisations scammers routinely claim to be. */
+const IMPERSONATED_ORGS = [
+  'bank',
+  'rbi',
+  'reserve bank',
+  'income tax',
+  'customs',
+  'courier',
+  'police',
+  'technical support',
+  'tech support',
+  'security department',
+  'government',
+  'insurance',
+];
+
+/** Words that mean the caller is asking for money or information. */
+const REQUEST_CUES = [
+  'otp',
+  'pin',
+  'cvv',
+  'code',
+  'verify',
+  'confirm',
+  'account number',
+  'pay',
+  'paid',
+  'payment',
+  'fee',
+  'fine',
+  'transfer',
+  'upi',
+  'deposit',
+  'install',
+  'share',
+  'details',
+  'card number',
+  'tell me',
+  'need you to',
+];
+
+/* -------------------------------------------------------------------------- */
+/* Matching helpers                                                           */
+/* -------------------------------------------------------------------------- */
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Word-boundary, case-insensitive phrase match.
+ * Uses explicit non-alphanumeric boundaries instead of `\b` so that phrases
+ * containing apostrophes (e.g. "you've won") still match correctly.
+ */
+function containsPhrase(line: string, phrase: string): boolean {
+  const re = new RegExp(
+    `(^|[^a-z0-9])${escapeRegExp(phrase)}([^a-z0-9]|$)`,
+    'i',
+  );
+  return re.test(line);
+}
+
+function firstMatch(line: string, phrases: string[]): string | null {
+  for (const phrase of phrases) {
+    if (containsPhrase(line, phrase)) return phrase;
+  }
+  return null;
+}
+
+/** True when the line claims to be calling on behalf of a known organisation. */
+function hasImpersonationClaim(line: string): boolean {
+  return (
+    firstMatch(line, IMPERSONATION_CUES) !== null &&
+    firstMatch(line, IMPERSONATED_ORGS) !== null
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Public API                                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Analyse a single transcript line.
+ *
+ * @param line       The line just spoken by the caller.
+ * @param priorLines Earlier lines from the same call. Only used to remember an
+ *                   impersonation claim made before the actual request.
+ * @returns Every flag this line triggers (may be empty).
+ */
+export function detectRedFlags(
+  line: string,
+  priorLines: string[] = [],
+): DetectedFlag[] {
+  const flags: DetectedFlag[] = [];
+  if (!line) return flags;
+
+  for (const rule of RULES) {
+    if (rule.category === 'impersonation') {
+      // An impersonation claim on this line, or on any earlier line of the
+      // same call, combined with a money/info request on THIS line.
+      const claimed =
+        hasImpersonationClaim(line) || priorLines.some(hasImpersonationClaim);
+      const request = firstMatch(line, REQUEST_CUES);
+      if (claimed && request) {
+        flags.push({ ...stripKeywords(rule), matched: request });
+      }
+      continue;
+    }
+
+    const keywordHit = firstMatch(line, rule.keywords);
+    if (keywordHit) {
+      flags.push({ ...stripKeywords(rule), matched: keywordHit });
+      continue;
+    }
+
+    const patternHit = rule.patterns?.find((p) => p.test(line));
+    if (patternHit) {
+      const match = line.match(patternHit);
+      flags.push({ ...stripKeywords(rule), matched: match ? match[0] : '' });
+    }
+  }
+
+  return flags;
+}
+
+function stripKeywords(rule: CategoryRule): FlagDefinition {
+  return {
+    category: rule.category,
+    label: rule.label,
+    weight: rule.weight,
+    action: rule.action,
+  };
+}
+
+/**
+ * Risk score for a call = sum of the weights of the unique categories that
+ * were triggered, capped at 100.
+ */
+export function scoreFromCategories(categories: FlagCategory[]): number {
+  const unique = Array.from(new Set(categories));
+  const total = unique.reduce((sum, category) => {
+    const rule = RULES.find((r) => r.category === category);
+    return sum + (rule ? rule.weight : 0);
+  }, 0);
+  return Math.min(100, total);
+}
+
+/** Convenience: analyse a whole transcript at once. */
+export function analyzeTranscript(lines: string[]): {
+  flags: DetectedFlag[];
+  riskScore: number;
+  flaggedLineIndexes: number[];
+} {
+  const seen = new Set<FlagCategory>();
+  const flags: DetectedFlag[] = [];
+  const flaggedLineIndexes: number[] = [];
+
+  lines.forEach((line, index) => {
+    const detected = detectRedFlags(line, lines.slice(0, index));
+    if (detected.length > 0) flaggedLineIndexes.push(index);
+    for (const flag of detected) {
+      if (!seen.has(flag.category)) {
+        seen.add(flag.category);
+        flags.push(flag);
+      }
+    }
+  });
+
+  return {
+    flags,
+    riskScore: scoreFromCategories(Array.from(seen)),
+    flaggedLineIndexes,
+  };
+}

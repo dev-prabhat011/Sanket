@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/"
+title = "CallShield"
+description = "CallShield is a mobile phone-dialer app with a built-in real-time fraud call detection layer. It has Recents, Contacts, and Keypad tabs like a real phone app, plus a live in-call screen that streams a call transcript, scores fraud risk 0-100 in real time, and raises red-flag alerts with suggested actions. Call history persists on-device only, with no backend or cloud sync. Built for a live hackathon demo."
+version = "1.0.0"
+id = "artifacts/mobile"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/" ]
+localPort = 18115
+
+[services.development]
+run = "pnpm --filter @workspace/mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/mobile", "run", "serve" ]
+
+[services.env]
+PORT = "18115"
+BASE_PATH = "/"
