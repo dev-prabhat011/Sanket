@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { lookupReputation } from './callerReputation';
 import { FRAUD_THRESHOLD, type DetectedFlag } from './detectionEngine';
 
 /**
@@ -13,8 +14,12 @@ import { FRAUD_THRESHOLD, type DetectedFlag } from './detectionEngine';
  * app does not duplicate (or resurrect) seeded rows.
  */
 
-const CALLS_KEY = 'callshield:calls:v1';
-const SEED_KEY = 'callshield:seeded:v1';
+/**
+ * Bump BOTH keys whenever the seed set changes — a device that already seeded
+ * an older demo history would otherwise never see the new callers.
+ */
+const CALLS_KEY = 'callshield:calls:v2';
+const SEED_KEY = 'callshield:seeded:v2';
 
 export type CallDirection = 'incoming' | 'outgoing' | 'missed';
 
@@ -53,6 +58,81 @@ export function isFraudScore(riskScore: number): boolean {
 
 function minutesAgo(minutes: number): number {
   return Date.now() - minutes * 60 * 1000;
+}
+
+/**
+ * Epoch ms for a wall-clock time earlier today.
+ *
+ * If that time has not happened yet (the app is opened in the morning) the
+ * whole demo set is shifted back so no call is ever timestamped in the future,
+ * while the gaps between the three callers are preserved.
+ */
+function todayAt(hour: number, minute: number, fallbackMinutesAgo: number): number {
+  const now = new Date();
+  const at = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hour,
+    minute,
+    0,
+    0,
+  ).getTime();
+  return at <= now.getTime() ? at : minutesAgo(fallbackMinutesAgo);
+}
+
+/**
+ * The three reputation scenarios that drive the demo. Their name, score and
+ * fraud verdict all come from the reputation module so there is exactly one
+ * source of truth for a caller's risk.
+ */
+function buildScenarioCalls(): CallRecord[] {
+  const scenarios: Array<{
+    number: string;
+    direction: CallDirection;
+    durationSec: number;
+    timestamp: number;
+  }> = [
+    {
+      number: '+91 98765 43210',
+      direction: 'incoming',
+      durationSec: 246,
+      timestamp: todayAt(14, 42, 6),
+    },
+    {
+      number: '+91 91234 56789',
+      direction: 'missed',
+      durationSec: 0,
+      timestamp: todayAt(13, 18, 90),
+    },
+    {
+      number: '+91 99887 77665',
+      direction: 'incoming',
+      durationSec: 34,
+      timestamp: todayAt(12, 4, 164),
+    },
+  ];
+
+  return scenarios.map((scenario) => {
+    const reputation = lookupReputation(scenario.number);
+    const riskScore = reputation?.score ?? 0;
+    return {
+      id: createId(),
+      name: reputation?.name ?? null,
+      number: scenario.number,
+      direction: scenario.direction,
+      timestamp: scenario.timestamp,
+      durationSec: scenario.durationSec,
+      // Never screened live — the risk comes from the caller's reputation.
+      analyzed: false,
+      riskScore,
+      // Only a likely-fraud verdict earns the red "Flagged" badge; a merely
+      // suspicious caller must not be presented as confirmed fraud.
+      flagged: reputation?.classification === 'LIKELY_FRAUD',
+      flags: [],
+      transcript: [],
+    };
+  });
 }
 
 /**
@@ -110,7 +190,7 @@ function buildSeedCalls(): CallRecord[] {
     },
   ];
 
-  return seeds.map((seed) => ({
+  const history: CallRecord[] = seeds.map((seed) => ({
     id: createId(),
     name: seed.name,
     number: seed.number,
@@ -123,6 +203,8 @@ function buildSeedCalls(): CallRecord[] {
     flags: [],
     transcript: [],
   }));
+
+  return [...buildScenarioCalls(), ...history];
 }
 
 /** Read the full call log, seeding demo entries the very first time. */

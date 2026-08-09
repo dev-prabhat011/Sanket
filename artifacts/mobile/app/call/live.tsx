@@ -14,7 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { FlagBanner } from '@/components/FlagBanner';
-import { RiskMeter } from '@/components/RiskMeter';
+import { RiskScoreCard } from '@/components/RiskScoreCard';
 import { WEB_BOTTOM_INSET, WEB_TOP_INSET } from '@/components/ScreenHeader';
 import { useCallHistory } from '@/context/CallHistoryContext';
 import {
@@ -24,6 +24,7 @@ import {
   type CallRecord,
   type TranscriptLine,
 } from '@/lib/callStorage';
+import { classifyScore, lookupReputation } from '@/lib/callerReputation';
 import {
   detectRedFlags,
   scoreFromCategories,
@@ -56,6 +57,10 @@ export default function LiveCallScreen() {
   const direction: CallDirection =
     params.direction === 'outgoing' ? 'outgoing' : 'incoming';
   const displayName = callerName ?? callerNumber;
+
+  // Score reconciliation: a caller with a known reputation never scores lower
+  // than that reputation, no matter how innocent the transcript sounds.
+  const reputation = lookupReputation(callerNumber);
 
   const [elapsed, setElapsed] = useState<number>(0);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
@@ -175,6 +180,9 @@ export default function LiveCallScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     }
 
+    // Persist the reconciled score so Recents and the caller report agree.
+    const finalScore = Math.max(reputation?.score ?? 0, riskScore);
+
     const record: CallRecord = {
       id: createId(),
       name: callerName,
@@ -183,8 +191,8 @@ export default function LiveCallScreen() {
       timestamp: Date.now(),
       durationSec: elapsed,
       analyzed: true,
-      riskScore,
-      flagged: isFraudScore(riskScore),
+      riskScore: finalScore,
+      flagged: isFraudScore(finalScore),
       flags,
       transcript: lines,
     };
@@ -200,6 +208,7 @@ export default function LiveCallScreen() {
     ended,
     flags,
     lines,
+    reputation,
     riskScore,
     router,
   ]);
@@ -207,7 +216,11 @@ export default function LiveCallScreen() {
   const topInset = Platform.OS === 'web' ? WEB_TOP_INSET : insets.top;
   const bottomInset =
     Platform.OS === 'web' ? WEB_BOTTOM_INSET : Math.max(insets.bottom, 12);
-  const danger = riskScore >= 50;
+  // Same reconciliation and the same classification thresholds the caller
+  // report uses, so a caller never changes verdict between the two screens.
+  const displayScore = Math.max(reputation?.score ?? 0, riskScore);
+  const classification = classifyScore(displayScore);
+  const danger = classification === 'LIKELY_FRAUD';
 
   return (
     <View
@@ -252,7 +265,11 @@ export default function LiveCallScreen() {
 
       {/* -------------------------------------------------------- risk meter */}
       <View style={styles.meterWrap}>
-        <RiskMeter score={riskScore} />
+        <RiskScoreCard
+          score={displayScore}
+          classification={classification}
+          size="compact"
+        />
       </View>
 
       {/* ------------------------------------------------------- flag banner */}

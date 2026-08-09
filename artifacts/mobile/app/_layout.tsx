@@ -15,6 +15,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { CallHistoryProvider } from '@/context/CallHistoryContext';
+import { ReportsProvider } from '@/context/ReportsContext';
 import colors from '@/constants/colors';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -66,8 +67,10 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <CallHistoryProvider>
-                <StatusBar style="light" />
-                <RootLayoutNav />
+                <ReportsProvider>
+                  <StatusBar style="light" />
+                  <RootLayoutNav />
+                </ReportsProvider>
               </CallHistoryProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
