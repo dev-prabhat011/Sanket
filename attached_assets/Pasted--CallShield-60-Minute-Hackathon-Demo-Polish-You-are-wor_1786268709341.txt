@@ -1,0 +1,928 @@
+# CallShield — 60-Minute Hackathon Demo Polish
+
+You are working on an existing CallShield Android fraud-call detection app in a pnpm monorepo.
+
+The app already has:
+
+* Expo / React Native mobile app
+* React Native screens
+* Recents
+* Contacts
+* Keypad
+* Live Call screen
+* Call Detail screen
+* Fastify API server
+* Mock call/risk data
+* lucide-react-native icons
+* Existing Metro configuration for the pnpm monorepo
+* Existing navigation and UI
+
+## IMPORTANT
+
+Do NOT rebuild the application from scratch.
+
+Do NOT change the framework.
+
+Do NOT migrate away from Expo / React Native.
+
+Do NOT introduce authentication.
+
+Do NOT implement real phone-call interception.
+
+Do NOT add complex ML infrastructure.
+
+Do NOT spend time fixing unrelated issues.
+
+Do NOT remove existing working functionality.
+
+The goal is to make the CURRENT application look and behave like a polished hackathon-ready fraud-protection product within approximately one hour.
+
+Prioritize visible UX and demo impact over backend sophistication.
+
+---
+
+# PRIMARY DEMO STORY
+
+The entire app should communicate this story:
+
+> Unknown caller → CallShield analyzes the number → Risk score → Explain WHY → User takes action.
+
+The most important screen is the fraud/risk detail screen.
+
+The visual hierarchy should always be:
+
+1. Risk level
+2. Risk score
+3. Why the call is risky
+4. Evidence/signals
+5. Recommended action
+
+The product should feel like a security product, not a generic dialer.
+
+---
+
+# PRODUCT POSITIONING
+
+CallShield is:
+
+> An intelligent Android dialer that analyzes callers and provides an explainable risk assessment before and during a call.
+
+Core classifications:
+
+🟢 SAFE
+🟡 SUSPICIOUS
+🔴 LIKELY FRAUD
+
+Important product principle:
+
+> AI EXPLAINS. RULES DECIDE.
+
+The deterministic risk engine calculates the risk score.
+
+AI/natural-language logic should only explain structured evidence and must never invent a risk score, report count, caller information, or fraud reason.
+
+If the current implementation does not have a real AI service, use a deterministic/mock explanation layer rather than introducing an external API dependency.
+
+---
+
+# 1. CREATE THREE HIGH-QUALITY DEMO SCENARIOS
+
+Make sure the application contains at least these three realistic scenarios.
+
+## Scenario A — Safe
+
+Name:
+
+"Rahul Sharma"
+
+Number:
+
+"+91 98765 43210"
+
+Classification:
+
+SAFE
+
+Risk score:
+
+8
+
+Signals:
+
+* Known contact
+* Previously trusted
+* No scam reports
+
+Explanation:
+
+> This caller is a known contact with no reported fraud activity.
+
+Display:
+
+🟢 SAFE
+
+Risk Score: 8/100
+
+---
+
+## Scenario B — Suspicious
+
+Name:
+
+"Unknown Business"
+
+Number:
+
+"+91 91234 56789"
+
+Classification:
+
+SUSPICIOUS
+
+Risk score:
+
+54
+
+Signals:
+
+* Unknown caller
+* Multiple community reports
+* Unverified business
+* No confirmed scam classification
+
+Explanation:
+
+> This number has several warning signals but does not have enough evidence to be classified as confirmed fraud.
+
+Display:
+
+🟡 SUSPICIOUS
+
+Risk Score: 54/100
+
+---
+
+## Scenario C — Likely Fraud
+
+Name:
+
+"QuickLoan Services"
+
+Number:
+
+"+91 99887 77665"
+
+Classification:
+
+LIKELY FRAUD
+
+Risk score:
+
+91
+
+Signals:
+
+* Known scam number: +40
+* Community reports: +20
+* Loan scam pattern: +15
+* High-risk caller profile: +10
+* Unknown caller: +6
+
+Community reports:
+
+47
+
+Last reported:
+
+12 minutes ago
+
+Category:
+
+Financial / Loan Scam
+
+Explanation:
+
+> This number is likely fraudulent because it has been repeatedly reported and matches patterns associated with loan-related scams.
+
+Display:
+
+🔴 LIKELY FRAUD
+
+Risk Score: 91/100
+
+IMPORTANT:
+
+The score and evidence must be deterministic and consistent every time this number is displayed.
+
+---
+
+# 2. POLISH THE RECENTS SCREEN
+
+Improve the existing Recents screen rather than replacing it.
+
+Add a compact CallShield protection summary at the top.
+
+Example:
+
+CALLSHIELD
+
+"Your calls are protected"
+
+Then:
+
+🛡️ 12 Calls Analyzed
+
+🚨 2 Threats Detected
+
+✓ 10 Calls Cleared
+
+Use the existing design language.
+
+Below that show recent calls.
+
+Each call row should clearly show:
+
+* Caller name/number
+* Time
+* Incoming/outgoing indicator
+* Risk badge
+* Risk score where appropriate
+
+Examples:
+
+Rahul Sharma
++91 98765 43210
+Today, 2:42 PM
+🟢 SAFE · 8
+
+Unknown Business
++91 91234 56789
+Today, 1:18 PM
+🟡 SUSPICIOUS · 54
+
+QuickLoan Services
++91 99887 77665
+Today, 12:04 PM
+🔴 LIKELY FRAUD · 91
+
+Tapping a call should open the detailed risk screen.
+
+---
+
+# 3. POLISH THE CALL DETAIL SCREEN
+
+This is the MOST IMPORTANT SCREEN.
+
+Make it visually impressive.
+
+At the top:
+
+Back button
+
+"Call Details"
+
+Then a large caller identity section:
+
+QuickLoan Services
+
++91 99887 77665
+
+"Financial / Loan Scam"
+
+Then a prominent risk card.
+
+Example:
+
+────────────────────────────
+
+🔴 LIKELY FRAUD
+
+91 / 100
+
+HIGH RISK
+
+────────────────────────────
+
+Use a large score.
+
+Add a visual risk meter/progress indicator.
+
+The risk classification and score should be immediately visible without scrolling.
+
+---
+
+# 4. ADD "WHY IS THIS RISKY?"
+
+Immediately below the score, add:
+
+## Why is this risky?
+
+Show evidence cards.
+
+Example:
+
+🔴 Known Scam Number
+"Number associated with previously reported scam activity"
++40
+
+🔴 Community Reports
+"47 users have reported this number"
++20
+
+🔴 Loan Scam Pattern
+"Matches known financial/loan scam behavior"
++15
+
+🟠 Caller Profile
+"Caller characteristics indicate elevated risk"
++10
+
+Do not make this look like raw developer/debug data.
+
+It should look like a consumer security product.
+
+---
+
+# 5. ADD COMMUNITY INTELLIGENCE
+
+On the fraud detail page add a section:
+
+## Community Intelligence
+
+Example:
+
+🛡️ 47 people reported this number
+
+"Last reported 12 minutes ago"
+
+"Most reports are related to loan scams."
+
+Add a small credibility/status indicator.
+
+The purpose is to communicate that CallShield becomes more powerful through community reports.
+
+---
+
+# 6. ADD AI EXPLANATION
+
+Add a section:
+
+## CallShield Explanation
+
+Use a visually distinct card.
+
+Example:
+
+"Why we're warning you"
+
+> This number has been repeatedly reported for loan-related scams and matches known suspicious calling patterns. We recommend avoiding sharing OTPs, passwords, bank details, or payment information.
+
+Add a small label:
+
+"AI-assisted explanation"
+
+IMPORTANT:
+
+The explanation must be generated only from known structured evidence.
+
+Do not claim that AI independently detected facts that do not exist in the underlying data.
+
+Do not expose technical implementation details to the user.
+
+---
+
+# 7. ADD USER ACTIONS
+
+At the bottom of the fraud detail page add clear actions.
+
+Primary:
+
+"Decline Call"
+
+Secondary:
+
+"Report Number"
+
+Optional:
+
+"Call Anyway"
+
+The visual hierarchy should make the safe action obvious.
+
+For example:
+
+🔴 Decline Call
+
+Report Number
+
+Call Anyway
+
+Do not prevent the user from calling.
+
+---
+
+# 8. IMPLEMENT REPORT NUMBER FLOW
+
+When the user taps:
+
+"Report Number"
+
+Open a polished bottom sheet/modal.
+
+Title:
+
+"Report this number"
+
+Subtitle:
+
+"Help protect other CallShield users."
+
+Options:
+
+🚨 Fraud / Scam
+
+💰 Financial Scam
+
+👤 Impersonation
+
+📢 Spam
+
+🎁 Prize / Lottery Scam
+
+After selecting one, show:
+
+✓ Report submitted
+
+"Your report helps protect other CallShield users."
+
+Update the displayed community report count locally for the current demo session.
+
+Do not build a full authentication/database system.
+
+The interaction simply needs to work convincingly for the demo.
+
+---
+
+# 9. IMPROVE THE LIVE CALL SCREEN
+
+Use the existing Live Call screen.
+
+Make the CallShield risk state prominent.
+
+For the fraud demo:
+
+QuickLoan Services
+
++91 99887 77665
+
+Then:
+
+🔴 CallShield Warning
+
+LIKELY FRAUD
+
+91 / 100
+
+"Multiple fraud signals detected"
+
+Add:
+
+"Why?"
+
+which can reveal:
+
+* 47 reports
+* Loan scam pattern
+* Known suspicious number
+
+Keep standard call controls:
+
+Mute
+
+Speaker
+
+End Call
+
+Do not attempt to implement actual telephony functionality.
+
+This is a visual/demo simulation.
+
+---
+
+# 10. IMPROVE THE KEYPAD
+
+Keep the existing keypad.
+
+Add a subtle CallShield status above or near the dialed number.
+
+For a known safe number:
+
+🟢 CallShield: Safe
+
+For unknown number:
+
+🟡 CallShield: Analyzing...
+
+For the demo fraud number:
+
+🔴 CallShield: High Risk
+
+The status should update based on the entered demo number.
+
+Do not make the keypad visually cluttered.
+
+---
+
+# 11. IMPROVE CONTACTS
+
+Keep the existing Contacts screen.
+
+Add risk information subtly.
+
+Known contact:
+
+Rahul Sharma
+🟢 Trusted
+
+Unknown/unverified:
+
+Unknown Business
+🟡 Suspicious
+
+If a contact has a risk score, show it inline.
+
+Do not overwhelm the contacts screen with security information.
+
+---
+
+# 12. USE A CONSISTENT VISUAL SYSTEM
+
+The application should feel like ONE product.
+
+Use:
+
+* Dark security-focused UI
+* Strong typography
+* Generous spacing
+* Rounded cards
+* Subtle borders
+* Consistent icons
+* Consistent risk colors
+* Consistent button styles
+
+Risk colors:
+
+SAFE → green
+
+SUSPICIOUS → amber/yellow
+
+LIKELY FRAUD → red
+
+Avoid excessive gradients.
+
+Avoid excessive animations.
+
+Avoid unnecessary decorative elements.
+
+The application should look premium and trustworthy.
+
+---
+
+# 13. MAKE THE RISK SCORE VISUAL
+
+Create a reusable RiskScore component if one does not already exist.
+
+It should accept:
+
+score
+
+classification
+
+size
+
+Example:
+
+RiskScore({
+score: 91,
+status: "LIKELY_FRAUD"
+})
+
+Display:
+
+91 / 100
+
+LIKELY FRAUD
+
+Use the same component everywhere.
+
+Do not duplicate scoring UI logic across screens.
+
+---
+
+# 14. CREATE A CENTRALIZED DEMO DATA MODEL
+
+If the current code has scattered mock data, consolidate the demo callers into one reusable data source.
+
+Conceptually:
+
+CALLERS = [
+{
+id: "safe-001",
+name: "Rahul Sharma",
+number: "+91 98765 43210",
+score: 8,
+status: "SAFE",
+category: "Known Contact",
+reports: 0,
+signals: [...]
+},
+{
+id: "suspicious-001",
+name: "Unknown Business",
+number: "+91 91234 56789",
+score: 54,
+status: "SUSPICIOUS",
+category: "Unverified Business",
+reports: 8,
+signals: [...]
+},
+{
+id: "fraud-001",
+name: "QuickLoan Services",
+number: "+91 99887 77665",
+score: 91,
+status: "LIKELY_FRAUD",
+category: "Financial / Loan Scam",
+reports: 47,
+signals: [...]
+}
+]
+
+Use the existing project architecture and TypeScript conventions if applicable.
+
+Do not introduce unnecessary dependencies.
+
+---
+
+# 15. DO NOT BREAK THE EXISTING MONOREPO
+
+The project is a pnpm monorepo.
+
+There is already a Metro configuration that supports workspace packages and pnpm symlinks.
+
+Do not remove or replace the existing Metro configuration.
+
+Do not change package managers.
+
+Do not switch from pnpm.
+
+Do not replace lucide-react-native with another icon library.
+
+Do not reintroduce @expo/vector-icons.
+
+Do not make changes that require rebuilding the entire environment unless absolutely necessary.
+
+---
+
+# 16. BACKEND
+
+The existing Fastify API server should remain intact.
+
+If the current mobile application already calls mock API endpoints, preserve those.
+
+If backend integration is incomplete, do NOT spend the majority of this task implementing a production backend.
+
+The goal is a polished hackathon demo.
+
+If useful, create a small deterministic risk-analysis endpoint or service that returns:
+
+{
+"score": 91,
+"status": "LIKELY_FRAUD",
+"signals": [...],
+"explanation": "..."
+}
+
+But only do this if it can be completed safely without disrupting the current application.
+
+The mobile UI should remain functional even if the API is unavailable by falling back to local demo data.
+
+---
+
+# 17. DEMO MODE
+
+If necessary, create a lightweight DEMO MODE.
+
+The purpose is to guarantee that the hackathon presentation always works.
+
+Demo mode should provide the three scenarios:
+
+SAFE
+
+SUSPICIOUS
+
+LIKELY FRAUD
+
+The app should not depend on external APIs for the core presentation flow.
+
+A demo should work even without internet access after the app is loaded.
+
+Do not expose "DEMO MODE" prominently to the end user unless the existing application already has such a concept.
+
+---
+
+# 18. MICROCOPY
+
+Use professional, concise security language.
+
+Prefer:
+
+"Likely Fraud"
+
+"High-risk caller"
+
+"47 community reports"
+
+"Matches loan scam patterns"
+
+"Why we're warning you"
+
+"Review before answering"
+
+"Report this number"
+
+Avoid:
+
+"AI thinks this is bad"
+
+"Probably fake"
+
+"Scam detected by AI"
+
+"ML confidence"
+
+"Debug"
+
+"Mock"
+
+"Test"
+
+The user-facing experience should feel production-ready.
+
+---
+
+# 19. ERROR HANDLING
+
+Do not let one missing API response crash the UI.
+
+If risk analysis fails:
+
+Show:
+
+"Risk analysis unavailable"
+
+and gracefully fall back to:
+
+"Unable to verify caller"
+
+The application must still render.
+
+Avoid introducing crashes.
+
+---
+
+# 20. FINAL DEMO FLOW
+
+Before finishing, make sure this exact flow works:
+
+1. Launch app.
+
+2. Recents screen appears.
+
+3. Protection summary is visible.
+
+4. Show safe caller.
+
+5. Tap safe caller.
+
+6. Detail page shows:
+   SAFE
+   8/100
+   trusted contact evidence.
+
+7. Go back.
+
+8. Open suspicious caller.
+
+9. Detail page shows:
+   SUSPICIOUS
+   54/100
+   warning signals.
+
+10. Open fraud caller.
+
+11. Detail page shows:
+    LIKELY FRAUD
+    91/100.
+
+12. Show:
+    47 community reports.
+
+13. Show:
+    Known scam / loan scam signals.
+
+14. Show:
+    AI-assisted explanation.
+
+15. Tap Report Number.
+
+16. Select:
+    Financial Scam.
+
+17. Show:
+    Report submitted.
+
+18. Return to call.
+
+19. Open Live Call simulation.
+
+20. Show:
+    🔴 CallShield Warning
+    LIKELY FRAUD
+    91/100.
+
+This is the primary hackathon demo.
+
+---
+
+# 21. QUALITY BAR
+
+Before declaring the task complete:
+
+* Check every modified screen.
+* Make sure navigation still works.
+* Make sure there are no TypeScript errors.
+* Make sure there are no obvious React warnings.
+* Make sure icons render correctly.
+* Make sure no screen crashes when data is missing.
+* Make sure Safe/Suspicious/Fraud states are visually distinct.
+* Make sure the fraud detail page looks like the strongest screen.
+* Make sure buttons have working interactions.
+* Make sure the report flow works.
+* Make sure the app starts successfully in Expo.
+* Do not leave TODOs in the main demo flow.
+
+Do not spend time on low-value refactoring.
+
+---
+
+# FINAL PRIORITY ORDER
+
+If time becomes limited, prioritize EXACTLY in this order:
+
+1. 🔴 Fraud detail screen
+2. 🔴 Risk score + evidence
+3. 🔴 Three demo scenarios
+4. 🔴 Live Call warning
+5. 🟠 Report Number interaction
+6. 🟠 Community Intelligence
+7. 🟡 Recents protection summary
+8. 🟡 Contacts polish
+9. 🟢 Keypad polish
+10. 🟢 Code cleanup
+
+If something cannot be completed, leave the lower-priority item untouched rather than compromising the core demo.
+
+---
+
+# SUCCESS CRITERIA
+
+At the end of this task, CallShield should look like a polished hackathon product where a judge can immediately understand:
+
+WHAT:
+
+> CallShield protects users from fraudulent phone calls.
+
+HOW:
+
+> It analyzes multiple caller-risk signals.
+
+WHAT MAKES IT DIFFERENT:
+
+> It gives users an explainable risk assessment rather than a simple spam label.
+
+WHY AI:
+
+> AI converts structured fraud evidence into an explanation users can understand.
+
+CORE MESSAGE:
+
+> AI explains. Rules decide.
+
+DEMO:
+
+> Unknown caller → 91/100 → Likely Fraud → Evidence → User reports number.
+
+Do not add unnecessary features.
+
+Focus on making this existing product look **finished, credible, and impressive in a 2-minute live demo.**
