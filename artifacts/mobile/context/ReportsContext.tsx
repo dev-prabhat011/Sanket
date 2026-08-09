@@ -10,7 +10,7 @@ import { normalizeNumber } from '@/lib/callerReputation';
 /**
  * Reports the user filed during this session.
  *
- * Deliberately in-memory only: CallShield has no backend and no account, so a
+ * Deliberately in-memory only: Sanket has no backend and no account, so a
  * report cannot actually reach other users. Keeping it in React state makes the
  * behaviour honest — the count the user just bumped stays bumped while the app
  * is open, and resets on a cold start rather than pretending it was synced.

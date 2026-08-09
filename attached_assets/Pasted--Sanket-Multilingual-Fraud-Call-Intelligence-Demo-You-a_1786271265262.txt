@@ -1,0 +1,1009 @@
+# Sanket — Multilingual Fraud Call Intelligence Demo
+
+You are working on an existing Sanket Android fraud-call detection application in a pnpm monorepo.
+
+## IMPORTANT CONTEXT
+
+The product is now called:
+
+# SANKET
+
+### "Every call has a signal."
+
+Sanket is an India-focused intelligent fraud-call protection application.
+
+The long-term vision is:
+
+> Real-time phone-call transcription → native-language understanding → fraud/intent detection → explainable risk score → recommendation in the user's language.
+
+For the CURRENT hackathon demo, we are intentionally NOT implementing real phone-call transcription or real telephony integration.
+
+Instead, build a polished **Hindi-language simulated call transcript experience** that demonstrates exactly what the future product will do.
+
+The demo should make judges understand:
+
+> "Sanket can understand what a scammer is saying in the user's own language and identify the fraud intent."
+
+---
+
+# IMPORTANT SCOPE BOUNDARY
+
+DO NOT implement:
+
+* Sarvam AI integration
+* Any external LLM API
+* Real-time speech-to-text
+* Real phone-call interception
+* Android TelecomManager integration
+* Background call recording
+* Microphone capture
+* Production authentication
+* Production database
+* Complex ML models
+
+These are FUTURE integrations.
+
+The current demo must use:
+
+* Local/mock Hindi transcript data
+* Deterministic fraud-intent detection
+* Existing risk engine
+* Existing React Native UI
+* Existing Fastify backend where useful
+* Existing Expo setup
+* Existing navigation
+* Existing lucide-react-native icons
+
+The architecture should be designed so that a real transcription provider such as Sarvam AI can be plugged in later without redesigning the UI.
+
+---
+
+# PRODUCT STORY
+
+Sanket is not simply a spam caller-ID application.
+
+The core differentiator is:
+
+> **Sanket understands the conversation, not just the phone number.**
+
+For example, a scammer says:
+
+"Madam, aapka KYC expire ho gaya hai. Aapka bank account block ho jayega. OTP bata dijiye."
+
+Sanket should understand that this contains multiple fraud signals:
+
+* KYC urgency
+* Account-blocking threat
+* OTP request
+* Banking impersonation
+* Financial fraud intent
+
+And produce:
+
+🔴 LIKELY FRAUD
+
+Risk Score: 96/100
+
+Then explain the warning in Hindi.
+
+---
+
+# PRIMARY DEMO EXPERIENCE
+
+The main demo should look like a simulated live call.
+
+Flow:
+
+Incoming Call
+↓
+Sanket analyzes caller
+↓
+Hindi conversation appears progressively
+↓
+Fraud signals are detected
+↓
+Risk score increases
+↓
+Sanket displays warning
+↓
+Hindi recommendation appears
+
+The demo should feel like real-time analysis even though the transcript is locally simulated.
+
+---
+
+# 1. CREATE A HINDI DEMO CALL
+
+Create a predefined demo scenario.
+
+Caller:
+
+"QuickLoan Services"
+
+Number:
+
+"+91 99887 77665"
+
+Category:
+
+"Loan / Financial Scam"
+
+Language:
+
+"Hindi"
+
+Risk:
+
+"LIKELY_FRAUD"
+
+Final score:
+
+96/100
+
+Community reports:
+
+47
+
+---
+
+# 2. CREATE A REALISTIC PROGRESSIVE TRANSCRIPT
+
+Do NOT display the entire transcript instantly.
+
+Make the transcript appear progressively when the user starts the demo call.
+
+Example sequence:
+
+### Transcript 1
+
+"नमस्ते मैडम, मैं बैंक से बोल रहा हूँ।"
+
+Detection:
+
+No major risk yet.
+
+Risk:
+
+15/100
+
+Status:
+
+🟢 SAFE / ANALYZING
+
+---
+
+### Transcript 2
+
+"आपका KYC अपडेट नहीं हुआ है।"
+
+Detection:
+
+⚠ KYC issue mentioned
+
+Risk:
+
+35/100
+
+Status:
+
+🟡 SUSPICIOUS
+
+---
+
+### Transcript 3
+
+"अगर आपने आज KYC अपडेट नहीं किया तो आपका अकाउंट ब्लॉक हो जाएगा।"
+
+Detection:
+
+⚠ Urgency
+
+⚠ Account-blocking threat
+
+Risk:
+
+65/100
+
+Status:
+
+🟡 SUSPICIOUS
+
+---
+
+### Transcript 4
+
+"अपना OTP बता दीजिए, मैं अभी आपका KYC अपडेट कर देता हूँ।"
+
+Detection:
+
+🚨 OTP request
+
+🚨 Banking impersonation
+
+Risk:
+
+96/100
+
+Status:
+
+🔴 LIKELY FRAUD
+
+This progressive scoring is important because it visually demonstrates how Sanket understands the conversation.
+
+---
+
+# 3. ALSO SHOW THE ORIGINAL HINDI TEXT
+
+The transcript should remain in Hindi.
+
+DO NOT translate the transcript to English.
+
+The key product message is:
+
+> Sanket understands the user's language directly.
+
+Example UI:
+
+LIVE TRANSCRIPT
+
+"नमस्ते मैडम, मैं बैंक से बोल रहा हूँ।"
+
+"आपका KYC अपडेट नहीं हुआ है।"
+
+"अगर आपने आज KYC अपडेट नहीं किया तो आपका अकाउंट ब्लॉक हो जाएगा।"
+
+"अपना OTP बता दीजिए..."
+
+Do not replace this with:
+
+"Hello ma'am, I'm calling from the bank..."
+
+English can optionally be available through a small "Translate" action, but it must NOT be the primary experience.
+
+---
+
+# 4. ADD LANGUAGE IDENTIFICATION
+
+At the top of the transcript section show:
+
+🇮🇳 हिन्दी
+
+"Language detected"
+
+Example:
+
+LANGUAGE
+
+हिन्दी
+
+Detected automatically
+
+This demonstrates the future multilingual architecture.
+
+---
+
+# 5. ADD LIVE FRAUD SIGNALS
+
+As transcript lines appear, show detected signals below the transcript.
+
+Example:
+
+## Sanket Signals
+
+✓ Conversation detected
+
+⚠ KYC issue
+
+⚠ Account-blocking threat
+
+🔴 OTP request
+
+🔴 Banking impersonation
+
+These should appear progressively.
+
+Do not show all signals immediately.
+
+---
+
+# 6. ADD LIVE RISK SCORE
+
+Create a reusable risk score component.
+
+During the simulated conversation:
+
+Start:
+
+15 / 100
+
+Then:
+
+35 / 100
+
+Then:
+
+65 / 100
+
+Finally:
+
+96 / 100
+
+Status transitions:
+
+ANALYZING
+
+↓
+
+SUSPICIOUS
+
+↓
+
+LIKELY FRAUD
+
+The final state should be visually strong.
+
+Example:
+
+────────────────────────────
+
+🔴 LIKELY FRAUD
+
+96 / 100
+
+HIGH RISK
+
+────────────────────────────
+
+---
+
+# 7. ADD HINDI FRAUD EXPLANATION
+
+Once the final risk state is reached, show:
+
+## Sanket की चेतावनी
+
+"यह कॉल धोखाधड़ी वाली हो सकती है। कॉल करने वाला KYC अपडेट और अकाउंट ब्लॉक होने की बात करके आपसे OTP मांग रहा है।"
+
+Then:
+
+### क्या करें?
+
+"OTP, UPI PIN, Password या बैंक की संवेदनशील जानकारी किसी के साथ साझा न करें।"
+
+This must be native Hindi.
+
+Do NOT translate an English explanation mechanically at runtime.
+
+Create the demo explanation as a predefined Hindi response.
+
+---
+
+# 8. SHOW WHY SANKET FLAGGED THE CALL
+
+Create a section:
+
+## जोखिम के संकेत
+
+Show:
+
+🔴 OTP मांगा गया
+
+🔴 बैंक कर्मचारी होने का दावा
+
+🟠 KYC अपडेट का दबाव
+
+🟠 अकाउंट ब्लॉक होने की धमकी
+
+These should map to structured fraud signals.
+
+---
+
+# 9. ADD FRAUD CATEGORY
+
+Show:
+
+FRAUD TYPE
+
+💰 Financial / Loan Scam
+
+Detected intent:
+
+"Bank / KYC impersonation"
+
+This should be separate from the numeric risk score.
+
+---
+
+# 10. ADD USER ACTIONS
+
+At the bottom of the live call screen:
+
+Primary:
+
+🔴 कॉल समाप्त करें
+
+Secondary:
+
+🚨 नंबर रिपोर्ट करें
+
+Optional:
+
+"फिर भी जारी रखें"
+
+The primary safe action should be visually obvious.
+
+---
+
+# 11. ADD REPORT FLOW
+
+When the user taps:
+
+"नंबर रिपोर्ट करें"
+
+Show a modal/bottom sheet.
+
+Title:
+
+"इस नंबर की रिपोर्ट करें"
+
+Subtitle:
+
+"आपकी रिपोर्ट दूसरे Sanket उपयोगकर्ताओं की सुरक्षा में मदद करेगी।"
+
+Options:
+
+🚨 धोखाधड़ी / Scam
+
+💰 Financial Scam
+
+👤 Impersonation
+
+📢 Spam
+
+After selection:
+
+✓ रिपोर्ट दर्ज की गई
+
+"आपकी रिपोर्ट Sanket की community intelligence को बेहतर बनाने में मदद करेगी।"
+
+Increment the local report count from:
+
+47
+
+to:
+
+48
+
+No database required.
+
+---
+
+# 12. ADD A DEMO START BUTTON
+
+If the current Live Call screen doesn't have a clean entry point, add:
+
+"Start Demo Call"
+
+or:
+
+"सिम्युलेटेड कॉल शुरू करें"
+
+However, keep the main product UI professional.
+
+Avoid exposing technical terms like:
+
+"Mock"
+
+"Test Data"
+
+"Fake Call"
+
+"Simulation"
+
+to judges during the main experience.
+
+Internally this is demo data, but the UI should communicate the intended production experience.
+
+---
+
+# 13. ADD LANGUAGE SELECTOR
+
+Add a language selector somewhere appropriate.
+
+Current supported demo language:
+
+🇮🇳 हिन्दी
+
+Future languages:
+
+ಕನ್ನಡ
+
+தமிழ்
+
+తెలుగు
+
+मराठी
+
+বাংলা
+
+മലയാളം
+
+ગુજરાતી
+
+English
+
+For this hackathon build, only Hindi needs to actually work.
+
+The other languages can be marked as:
+
+"Coming soon"
+
+if necessary.
+
+Do not build all language implementations now.
+
+---
+
+# 14. PREPARE THE ARCHITECTURE FOR FUTURE STT
+
+Create a clean abstraction so that the current local transcript can later be replaced with Sarvam or another speech-to-text provider.
+
+Conceptually:
+
+TranscriptProvider
+
+Current:
+
+LocalDemoTranscriptProvider
+
+Future:
+
+SarvamTranscriptProvider
+
+Future:
+
+OtherSTTProvider
+
+The UI should NOT directly depend on Sarvam.
+
+Use a common transcript event shape such as:
+
+{
+"text": "अपना OTP बता दीजिए...",
+"language": "hi",
+"timestamp": "...",
+"speaker": "caller"
+}
+
+The future provider should be able to emit the exact same structure.
+
+DO NOT integrate the real provider now.
+
+---
+
+# 15. PREPARE THE FRAUD ANALYSIS ABSTRACTION
+
+Separate:
+
+TRANSCRIPTION
+
+from:
+
+FRAUD ANALYSIS
+
+Conceptually:
+
+Transcript
+↓
+FraudAnalysisEngine
+↓
+Risk Result
+
+Example:
+
+{
+"riskScore": 96,
+"classification": "LIKELY_FRAUD",
+"language": "hi",
+"fraudType": "BANKING_IMPERSONATION",
+"signals": [
+"OTP_REQUEST",
+"KYC_URGENCY",
+"ACCOUNT_BLOCK_THREAT",
+"BANK_IMPERSONATION"
+]
+}
+
+This is important because later:
+
+Sarvam / STT
+↓
+Transcript
+↓
+Fraud Detection
+↓
+Risk Engine
+
+can replace the demo provider without changing the application UI.
+
+---
+
+# 16. FRAUD DETECTION MUST BE DETERMINISTIC
+
+For this demo, do NOT ask an LLM to calculate the risk.
+
+Use deterministic rules.
+
+For example:
+
+OTP request:
+
++30
+
+Bank impersonation:
+
++20
+
+KYC urgency:
+
++15
+
+Account blocking threat:
+
++15
+
+Financial/loan context:
+
++10
+
+Unknown caller:
+
++6
+
+Maximum:
+
+100
+
+For the demo scenario the final score should be:
+
+96/100
+
+Make sure the same transcript always produces the same result.
+
+---
+
+# 17. KEEP AI OUT OF THE CORE DECISION
+
+The product architecture should clearly communicate:
+
+## "AI explains. Rules decide."
+
+The current demo can use predefined explanations.
+
+Future architecture:
+
+Speech-to-text
+↓
+Language understanding
+↓
+Structured fraud signals
+↓
+Deterministic risk engine
+↓
+LLM / AI explanation
+↓
+Native-language recommendation
+
+This is a major product differentiator.
+
+---
+
+# 18. UPDATE RECENTS
+
+The existing Recents screen should show the Hindi fraud call.
+
+Example:
+
+QuickLoan Services
+
++91 99887 77665
+
+Today, 12:04 PM
+
+🔴 LIKELY FRAUD · 96
+
+Language:
+
+हिन्दी
+
+Tapping it should open the detailed risk page.
+
+---
+
+# 19. UPDATE CALL DETAILS
+
+The Call Details screen should show:
+
+QuickLoan Services
+
++91 99887 77665
+
+🔴 LIKELY FRAUD
+
+96 / 100
+
+Then:
+
+Language detected:
+
+🇮🇳 हिन्दी
+
+Fraud type:
+
+💰 Banking / Loan Scam
+
+Community:
+
+47 reports
+
+Risk signals:
+
+🔴 OTP request
+
+🔴 Bank impersonation
+
+🟠 KYC urgency
+
+🟠 Account blocking threat
+
+Then show:
+
+## Sanket की चेतावनी
+
+"यह कॉल धोखाधड़ी वाली हो सकती है..."
+
+---
+
+# 20. DEMO SCRIPT
+
+The complete judge demo should work like this:
+
+### Step 1
+
+Open Sanket.
+
+Say:
+
+"Most fraud protection systems look at the phone number. Sanket goes one step further — it understands the conversation."
+
+### Step 2
+
+Start the simulated Hindi call.
+
+### Step 3
+
+Show:
+
+"नमस्ते मैडम, मैं बैंक से बोल रहा हूँ।"
+
+Risk:
+
+15
+
+### Step 4
+
+Next transcript:
+
+"आपका KYC अपडेट नहीं हुआ है।"
+
+Risk:
+
+35
+
+Show:
+
+⚠ KYC issue
+
+### Step 5
+
+Next transcript:
+
+"आपका अकाउंट ब्लॉक हो जाएगा।"
+
+Risk:
+
+65
+
+Show:
+
+⚠ Account-blocking threat
+
+### Step 6
+
+Final transcript:
+
+"अपना OTP बता दीजिए..."
+
+Risk:
+
+96
+
+Show:
+
+🔴 LIKELY FRAUD
+
+### Step 7
+
+Show:
+
+"यह कॉल धोखाधड़ी वाली हो सकती है..."
+
+### Step 8
+
+Show:
+
+"OTP, UPI PIN, Password या बैंक की संवेदनशील जानकारी किसी के साथ साझा न करें।"
+
+### Step 9
+
+Tap:
+
+"नंबर रिपोर्ट करें"
+
+Show:
+
+"रिपोर्ट दर्ज की गई"
+
+Then finish with:
+
+# Sanket
+
+## Every call has a signal.
+
+---
+
+# 21. UI REQUIREMENTS
+
+The UI should feel like a polished Indian consumer security application.
+
+Use:
+
+* Existing dark theme
+* Strong typography
+* Rounded cards
+* Subtle borders
+* Existing lucide icons
+* Green / amber / red risk hierarchy
+* Hindi text with proper spacing
+* Large readable Hindi transcript
+* Smooth transcript appearance
+* Smooth risk score transition
+* No excessive animation
+
+The Hindi transcript should be one of the visual focal points.
+
+Do NOT make the Hindi text tiny.
+
+Use a font/system stack that renders Devanagari correctly.
+
+---
+
+# 22. IMPORTANT: DO NOT BREAK EXISTING FUNCTIONALITY
+
+Preserve:
+
+* Expo
+* React Native
+* pnpm
+* Existing Metro configuration
+* Existing navigation
+* Existing screens
+* lucide-react-native
+* Existing API server
+* Existing working components
+
+Do not reintroduce @expo/vector-icons.
+
+Do not make unnecessary dependency changes.
+
+Do not rewrite the entire application.
+
+Modify the existing application incrementally.
+
+---
+
+# 23. ERROR HANDLING
+
+The demo must work without an external API.
+
+If backend/API is unavailable:
+
+Use local demo data.
+
+The Hindi transcript and risk analysis must still work.
+
+No loading screen should hang indefinitely.
+
+No missing API should crash the app.
+
+---
+
+# 24. FINAL QUALITY CHECK
+
+Before finishing:
+
+1. Launch the Expo application.
+
+2. Verify Recents loads.
+
+3. Verify the Hindi demo call starts.
+
+4. Verify transcript appears progressively.
+
+5. Verify risk score changes progressively.
+
+6. Verify fraud signals appear progressively.
+
+7. Verify final score reaches 96/100.
+
+8. Verify Hindi warning appears.
+
+9. Verify report flow works.
+
+10. Verify report count changes from 47 → 48.
+
+11. Verify Live Call controls still work.
+
+12. Verify Call Details still work.
+
+13. Verify navigation works.
+
+14. Verify no TypeScript errors.
+
+15. Verify no obvious React warnings.
+
+16. Verify Hindi/Devanagari text renders correctly.
+
+17. Verify the app does not depend on Sarvam, OpenAI, or another external API.
+
+---
+
+# FINAL PRODUCT MESSAGE
+
+The application should communicate this clearly:
+
+## SANKET
+
+### Every call has a signal.
+
+> India speaks many languages. Fraud does too.
+
+Sanket understands what callers are saying in the user's own language and identifies suspicious intent.
+
+Current demo:
+
+🇮🇳 Hindi conversation
+
+↓
+
+🧠 Native-language understanding
+
+↓
+
+🚨 Fraud intent detection
+
+↓
+
+🔴 96/100 Likely Fraud
+
+↓
+
+🛡️ Hindi safety recommendation
+
+Future:
+
+Real-time speech transcription using providers such as Sarvam AI or other speech/LLM infrastructure.
+
+But that integration is OUT OF SCOPE for this build.
+
+Focus entirely on making the Hindi demo experience polished, believable, and impressive.

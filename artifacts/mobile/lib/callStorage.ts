@@ -6,7 +6,7 @@ import { FRAUD_THRESHOLD, type DetectedFlag } from './detectionEngine';
  * On-device call history persistence.
  * =====================================
  *
- * CallShield has NO backend. Everything the app knows about a call lives in
+ * Sanket has NO backend. Everything the app knows about a call lives in
  * AsyncStorage on the phone under a single JSON key. Nothing is ever uploaded.
  *
  * Storage shape: `CALLS_KEY -> JSON.stringify(CallRecord[])`, newest first.
@@ -18,8 +18,8 @@ import { FRAUD_THRESHOLD, type DetectedFlag } from './detectionEngine';
  * Bump BOTH keys whenever the seed set changes — a device that already seeded
  * an older demo history would otherwise never see the new callers.
  */
-const CALLS_KEY = 'callshield:calls:v2';
-const SEED_KEY = 'callshield:seeded:v2';
+const CALLS_KEY = 'sanket:calls:v2';
+const SEED_KEY = 'sanket:seeded:v2';
 
 export type CallDirection = 'incoming' | 'outgoing' | 'missed';
 

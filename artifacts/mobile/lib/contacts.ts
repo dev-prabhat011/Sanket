@@ -6,7 +6,7 @@ export interface Contact {
 
 /**
  * Mocked contacts. Real contact access (expo-contacts) is intentionally out of
- * scope — CallShield never reads the device address book.
+ * scope — Sanket never reads the device address book.
  */
 export const CONTACTS: Contact[] = [
   { id: 'c1', name: 'Aarav Mehta', number: '+91 98201 44317' },

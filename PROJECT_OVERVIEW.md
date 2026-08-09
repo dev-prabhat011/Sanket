@@ -1,8 +1,8 @@
-# CallShield — Project Overview
+# Sanket — Project Overview
 
 ## What We're Building
 
-**CallShield** is a fraud-call-detection dialer app for Android, built with **Expo / React Native** inside a **pnpm monorepo**.
+**Sanket** is a fraud-call-detection dialer app for Android, built with **Expo / React Native** inside a **pnpm monorepo**.
 
 Core concept: when the user receives or places a call, the app analyses the caller ID in real time and surfaces a risk rating (Safe / Suspicious / Likely Fraud) with supporting metadata (carrier, location, known-scam flags). The UI is a native-feeling dialer with:
 

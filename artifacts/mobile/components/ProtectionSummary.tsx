@@ -4,7 +4,7 @@ import { useColors } from '@/hooks/useColors';
 import { ShieldCheck } from 'lucide-react-native';
 
 export interface ProtectionStats {
-  /** Calls CallShield was able to assess (reputation match or screened call). */
+  /** Calls Sanket was able to assess (reputation match or screened call). */
   analyzed: number;
   /** Assessed calls that landed in the likely-fraud range. */
   threats: number;
@@ -13,7 +13,7 @@ export interface ProtectionStats {
 }
 
 /**
- * Recents header card: the one-glance answer to "is CallShield working?".
+ * Recents header card: the one-glance answer to "is Sanket working?".
  *
  * Every number here is counted from the actual call log by the caller (see
  * `assessCall` in the Recents screen) — this component only lays them out.

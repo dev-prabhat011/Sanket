@@ -317,7 +317,7 @@ export default function LiveCallScreen() {
         </Text>
       </View>
 
-      {/* --------------------------------------------------- CallShield block */}
+      {/* --------------------------------------------------- Sanket block */}
       <View style={styles.meterWrap}>
         <RiskScoreCard
           score={displayScore}

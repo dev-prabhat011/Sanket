@@ -1,5 +1,5 @@
 /**
- * CallShield — fraud detection engine
+ * Sanket — fraud detection engine
  * ===================================
  *
  * This module is deliberately standalone and dependency-free so it can be

@@ -1,6 +1,6 @@
 ---
-name: CallShield risk rendering
-description: Rule for how caller risk is computed and displayed across CallShield screens, and why scripted transcripts must stay under a caller's reputation score.
+name: Sanket risk rendering
+description: Rule for how caller risk is computed and displayed across Sanket screens, and why scripted transcripts must stay under a caller's reputation score.
 ---
 
 # One assessment, one set of score components

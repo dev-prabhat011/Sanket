@@ -1,5 +1,5 @@
 /**
- * CallShield — caller reputation layer
+ * Sanket — caller reputation layer
  * ====================================
  *
  * The detection engine (`detectionEngine.ts`) scores what is *said* during a
@@ -61,7 +61,7 @@ export interface RiskSignal {
   source: 'reputation' | 'transcript';
 }
 
-/** What other CallShield users have said about this number. */
+/** What other Sanket users have said about this number. */
 export interface CommunityIntel {
   reports: number;
   /** Human recency string, e.g. "12 minutes ago". Null when never reported. */
@@ -107,7 +107,7 @@ export const REPUTATIONS: CallerReputation[] = [
         id: 'trusted-contact',
         label: 'Trusted contact',
         description:
-          'This number is saved in your address book, so CallShield already knows who is calling.',
+          'This number is saved in your address book, so Sanket already knows who is calling.',
         weight: null,
         tone: 'positive',
         source: 'reputation',
@@ -125,7 +125,7 @@ export const REPUTATIONS: CallerReputation[] = [
         id: 'no-reports',
         label: 'No community reports',
         description:
-          'No CallShield user has ever reported this number for spam or fraud.',
+          'No Sanket user has ever reported this number for spam or fraud.',
         weight: null,
         tone: 'positive',
         source: 'reputation',
@@ -150,7 +150,7 @@ export const REPUTATIONS: CallerReputation[] = [
         id: 'unverified-identity',
         label: 'Caller identity is unverified',
         description:
-          'This number is not registered to a verified business and is not in your contacts, so CallShield cannot confirm who it belongs to.',
+          'This number is not registered to a verified business and is not in your contacts, so Sanket cannot confirm who it belongs to.',
         weight: 20,
         tone: 'caution',
         source: 'reputation',
@@ -159,7 +159,7 @@ export const REPUTATIONS: CallerReputation[] = [
         id: 'few-reports',
         label: 'A small number of community reports',
         description:
-          '8 CallShield users have flagged this number. That is a warning sign, not proof of a scam.',
+          '8 Sanket users have flagged this number. That is a warning sign, not proof of a scam.',
         weight: 15,
         tone: 'caution',
         source: 'reputation',
@@ -202,7 +202,7 @@ export const REPUTATIONS: CallerReputation[] = [
         id: 'known-scam-number',
         label: 'Known scam number',
         description:
-          'This exact number appears on CallShield’s on-device list of numbers confirmed to run loan and advance-fee scams.',
+          'This exact number appears on Sanket’s on-device list of numbers confirmed to run loan and advance-fee scams.',
         weight: 40,
         tone: 'critical',
         source: 'reputation',
@@ -211,7 +211,7 @@ export const REPUTATIONS: CallerReputation[] = [
         id: 'community-reports',
         label: 'Reported by the community',
         description:
-          '47 CallShield users have reported this number, and the reports keep arriving.',
+          '47 Sanket users have reported this number, and the reports keep arriving.',
         weight: 20,
         tone: 'critical',
         source: 'reputation',
@@ -254,7 +254,7 @@ const BY_NUMBER: Map<string, CallerReputation> = new Map(
   REPUTATIONS.map((entry) => [normalizeNumber(entry.number), entry]),
 );
 
-/** Reputation for a number, or `null` when CallShield has never seen it. */
+/** Reputation for a number, or `null` when Sanket has never seen it. */
 export function lookupReputation(
   number: string | null | undefined,
 ): CallerReputation | null {
@@ -367,7 +367,7 @@ export function assessCall(input: AssessmentInput): RiskAssessment {
       score: null,
       classification: null,
       summary:
-        'This number is not in CallShield’s reputation data and the call was never screened, so there is nothing to score.',
+        'This number is not in Sanket’s reputation data and the call was never screened, so there is nothing to score.',
       signals: [],
       community: null,
       explanation: [],
@@ -490,15 +490,15 @@ export function buildExplanation(
 
   if (classification === 'LIKELY_FRAUD') {
     lines.push(
-      `CallShield scored this caller ${score} out of 100, which falls in the likely-fraud range.`,
+      `Sanket scored this caller ${score} out of 100, which falls in the likely-fraud range.`,
     );
   } else if (classification === 'SUSPICIOUS') {
     lines.push(
-      `CallShield scored this caller ${score} out of 100, which falls in the suspicious range. None of these signals is confirmed on its own.`,
+      `Sanket scored this caller ${score} out of 100, which falls in the suspicious range. None of these signals is confirmed on its own.`,
     );
   } else {
     lines.push(
-      `CallShield scored this caller ${score} out of 100, which falls in the safe range.`,
+      `Sanket scored this caller ${score} out of 100, which falls in the safe range.`,
     );
   }
 
@@ -524,7 +524,7 @@ export function buildExplanation(
       `${community.reports} ${people} reported this number${category}${recency}.`,
     );
   } else if (community) {
-    lines.push('No CallShield user has reported this number.');
+    lines.push('No Sanket user has reported this number.');
   }
 
   if (advice) lines.push(advice);

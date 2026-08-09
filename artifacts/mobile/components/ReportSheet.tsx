@@ -125,7 +125,7 @@ export function ReportSheet({
               <Text
                 style={[styles.confirmBody, { color: colors.mutedForeground }]}
               >
-                Thanks — {number} has been added to your CallShield reports.
+                Thanks — {number} has been added to your Sanket reports.
               </Text>
             </View>
           ) : (
@@ -138,7 +138,7 @@ export function ReportSheet({
                   <Text
                     style={[styles.subtitle, { color: colors.mutedForeground }]}
                   >
-                    Help protect other CallShield users.
+                    Help protect other Sanket users.
                   </Text>
                 </View>
                 <Pressable

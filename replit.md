@@ -1,4 +1,4 @@
-# CallShield
+# Sanket
 
 A mobile phone-dialer app with a built-in, on-device fraud call detection layer — Recents, Contacts, and Keypad tabs plus a live in-call screen that streams a transcript, scores fraud risk 0-100 in real time, and raises actionable red-flag alerts.
 
@@ -50,7 +50,7 @@ A mobile phone-dialer app with a built-in, on-device fraud call detection layer 
 - **Contacts** — six mock contacts; the call button runs the clean "Normal Call" script to demonstrate no false positives.
 - **Keypad** — full dialer pad plus a scenario picker that places a screened call.
 - **Live call** — timer, streaming transcript, animated risk meter, and slide-in flag banners with concrete advice.
-- **Caller report** (call detail) — reads top-down as identity → risk level and score → why it's risky → evidence cards → community intelligence → CallShield explanation → Decline / Report / Call Anyway, with call metadata and the full transcript below. Calling is never blocked.
+- **Caller report** (call detail) — reads top-down as identity → risk level and score → why it's risky → evidence cards → community intelligence → Sanket explanation → Decline / Report / Call Anyway, with call metadata and the full transcript below. Calling is never blocked.
 - **Demo callers** — Rahul Sharma (SAFE, 8), Unknown Business (SUSPICIOUS, 54) and QuickLoan Services (LIKELY FRAUD, 91) are seeded into Recents on first launch.
 
 ## Gotchas

@@ -46,11 +46,11 @@ import {
 import { formatDurationLabel, formatTimestamp } from '@/lib/format';
 
 /**
- * Call detail — CallShield's security report for one caller.
+ * Call detail — Sanket's security report for one caller.
  *
  * Reading order is deliberate and matches how a person decides whether to pick
  * up: who is calling -> how risky -> why -> what other people saw -> what
- * CallShield concludes -> what to do. Call metadata and the transcript sit
+ * Sanket concludes -> what to do. Call metadata and the transcript sit
  * below that, because they are reference material, not the verdict.
  */
 export default function CallDetailScreen() {
@@ -379,7 +379,7 @@ export default function CallDetailScreen() {
                 borderRadius: colors.radius,
               },
             ]}
-            testID="callshield-explanation"
+            testID="sanket-explanation"
           >
             <View style={styles.explanationHead}>
               <View style={[styles.iconWrap, { backgroundColor: accent + '22' }]}>
@@ -397,7 +397,7 @@ export default function CallDetailScreen() {
                     { color: colors.mutedForeground },
                   ]}
                 >
-                  CallShield Explanation
+                  Sanket Explanation
                 </Text>
               </View>
             </View>
@@ -578,7 +578,7 @@ export default function CallDetailScreen() {
 
         {!assessment.scored ? (
           <Text style={[styles.notScreened, { color: colors.mutedForeground }]}>
-            CallShield has no reputation data for this number and the call was
+            Sanket has no reputation data for this number and the call was
             never screened, so there is nothing to show here.
           </Text>
         ) : null}

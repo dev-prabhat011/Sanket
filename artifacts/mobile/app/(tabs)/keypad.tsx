@@ -64,7 +64,7 @@ function screeningStatus(dialed: string): ScreeningStatus {
   if (dialed.length === 0) {
     return {
       tone: 'idle',
-      text: 'CallShield is ready to screen this call',
+      text: 'Sanket is ready to screen this call',
       Icon: Shield,
     };
   }

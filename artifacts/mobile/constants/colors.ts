@@ -1,5 +1,5 @@
 /**
- * CallShield design tokens.
+ * Sanket design tokens.
  *
  * The app is dark-only by design (it mimics a phone dialer's in-call UI),
  * so the `light` and `dark` palettes intentionally resolve to the same values.

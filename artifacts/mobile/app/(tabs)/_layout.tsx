@@ -7,7 +7,7 @@ import { Tabs } from 'expo-router';
 import { WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
 
 /**
- * CallShield uses the classic Tabs bar on every platform (rather than iOS 26
+ * Sanket uses the classic Tabs bar on every platform (rather than iOS 26
  * NativeTabs) because the dialer's dark identity has to hold across the tab
  * bar, and liquid glass cannot be tinted.
  */

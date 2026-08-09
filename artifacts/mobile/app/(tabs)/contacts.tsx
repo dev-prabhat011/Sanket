@@ -22,7 +22,7 @@ import { NORMAL_SCENARIO_ID } from '@/lib/scenarios';
 /**
  * Inline trust label for a saved contact.
  *
- * A saved number is trusted by default; when CallShield also has reputation
+ * A saved number is trusted by default; when Sanket also has reputation
  * data for it, that verdict and its score win.
  */
 function trustFor(contact: Contact) {
