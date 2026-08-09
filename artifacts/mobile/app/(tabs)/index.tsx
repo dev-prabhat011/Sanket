@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import { PhoneOff, RotateCcw } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,11 +59,7 @@ export default function RecentsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Feather
-              name="rotate-ccw"
-              size={16}
-              color={colors.mutedForeground}
-            />
+            <RotateCcw size={16} color={colors.mutedForeground} />
           </Pressable>
         }
       />
@@ -92,7 +88,7 @@ export default function RecentsScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Feather name="phone-off" size={28} color={colors.border} />
+              <PhoneOff size={28} color={colors.border} />
               <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
                 No calls yet
               </Text>

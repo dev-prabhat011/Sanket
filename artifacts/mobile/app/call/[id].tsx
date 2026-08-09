@@ -8,7 +8,18 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import {
+  AlertCircle,
+  AlertOctagon,
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle,
+  ChevronLeft,
+  Clock,
+  type LucideIcon,
+  Watch,
+} from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
@@ -46,7 +57,7 @@ export default function CallDetailScreen() {
           pressed && styles.pressed,
         ]}
       >
-        <Feather name="chevron-left" size={20} color={colors.foreground} />
+        <ChevronLeft size={20} color={colors.foreground} />
       </Pressable>
       <Text style={[styles.navTitle, { color: colors.mutedForeground }]}>
         Call details
@@ -60,7 +71,7 @@ export default function CallDetailScreen() {
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         {header}
         <View style={styles.missing}>
-          <Feather name="alert-circle" size={26} color={colors.border} />
+          <AlertCircle size={26} color={colors.border} />
           <Text style={[styles.missingText, { color: colors.mutedForeground }]}>
             This call is no longer in your history.
           </Text>
@@ -116,11 +127,11 @@ export default function CallDetailScreen() {
               },
             ]}
           >
-            <Feather
-              name={fraud ? 'alert-triangle' : 'check-circle'}
-              size={22}
-              color={fraud ? colors.destructive : colors.success}
-            />
+            {fraud ? (
+              <AlertTriangle size={22} color={colors.destructive} />
+            ) : (
+              <CheckCircle size={22} color={colors.success} />
+            )}
             <View style={styles.verdictCopy}>
               <Text
                 style={[
@@ -156,9 +167,7 @@ export default function CallDetailScreen() {
           ]}
         >
           <MetaRow
-            icon={
-              call.direction === 'outgoing' ? 'arrow-up-right' : 'arrow-down-left'
-            }
+            icon={call.direction === 'outgoing' ? ArrowUpRight : ArrowDownLeft}
             label="Type"
             value={
               call.direction === 'missed'
@@ -171,13 +180,13 @@ export default function CallDetailScreen() {
           />
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <MetaRow
-            icon="clock"
+            icon={Clock}
             label="When"
             value={formatTimestamp(call.timestamp)}
           />
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <MetaRow
-            icon="watch"
+            icon={Watch}
             label="Duration"
             value={formatDurationLabel(call.durationSec)}
           />
@@ -203,11 +212,7 @@ export default function CallDetailScreen() {
                   ]}
                 >
                   <View style={styles.flagHead}>
-                    <Feather
-                      name="alert-octagon"
-                      size={15}
-                      color={colors.destructive}
-                    />
+                    <AlertOctagon size={15} color={colors.destructive} />
                     <Text
                       style={[styles.flagLabel, { color: colors.foreground }]}
                     >
@@ -262,8 +267,7 @@ export default function CallDetailScreen() {
                   ]}
                 >
                   {line.flagged ? (
-                    <Feather
-                      name="alert-triangle"
+                    <AlertTriangle
                       size={13}
                       color={colors.destructive}
                       style={styles.lineIcon}
@@ -292,12 +296,12 @@ export default function CallDetailScreen() {
 }
 
 function MetaRow({
-  icon,
+  icon: Icon,
   label,
   value,
   danger,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: LucideIcon;
   label: string;
   value: string;
   danger?: boolean;
@@ -305,8 +309,7 @@ function MetaRow({
   const colors = useColors();
   return (
     <View style={styles.metaRow}>
-      <Feather
-        name={icon}
+      <Icon
         size={15}
         color={danger ? colors.destructive : colors.mutedForeground}
       />

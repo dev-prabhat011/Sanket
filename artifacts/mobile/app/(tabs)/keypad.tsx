@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import { Delete, PhoneCall, Shield } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -104,7 +104,7 @@ export default function KeypadScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Feather name="delete" size={22} color={colors.mutedForeground} />
+            <Delete size={22} color={colors.mutedForeground} />
           </Pressable>
         </View>
 
@@ -148,7 +148,7 @@ export default function KeypadScreen() {
             <View
               style={[styles.shield, { backgroundColor: colors.primarySoft }]}
             >
-              <Feather name="shield" size={15} color={colors.primary} />
+              <Shield size={15} color={colors.primary} />
             </View>
             <View style={styles.simulateCopy}>
               <Text
@@ -219,7 +219,7 @@ export default function KeypadScreen() {
               pressed && styles.callPressed,
             ]}
           >
-            <Feather name="phone-call" size={19} color="#04170B" />
+            <PhoneCall size={19} color="#04170B" />
             <Text style={styles.callText}>Start call</Text>
           </Pressable>
         </View>

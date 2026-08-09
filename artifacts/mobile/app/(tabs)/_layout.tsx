@@ -1,8 +1,8 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { Clock, Grid3X3, Users } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
 import { WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
 
@@ -52,7 +52,7 @@ export default function TabLayout() {
         options={{
           title: 'Recents',
           tabBarIcon: ({ color, size }) => (
-            <Feather name="clock" size={size ?? 22} color={color} />
+            <Clock size={size ?? 22} color={color} />
           ),
         }}
       />
@@ -61,7 +61,7 @@ export default function TabLayout() {
         options={{
           title: 'Contacts',
           tabBarIcon: ({ color, size }) => (
-            <Feather name="users" size={size ?? 22} color={color} />
+            <Users size={size ?? 22} color={color} />
           ),
         }}
       />
@@ -70,7 +70,7 @@ export default function TabLayout() {
         options={{
           title: 'Keypad',
           tabBarIcon: ({ color, size }) => (
-            <Feather name="grid" size={size ?? 22} color={color} />
+            <Grid3X3 size={size ?? 22} color={color} />
           ),
         }}
       />

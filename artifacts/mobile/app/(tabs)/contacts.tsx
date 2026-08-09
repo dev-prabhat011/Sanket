@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import { Phone } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -83,7 +83,7 @@ export default function ContactsScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Feather name="phone" size={17} color={colors.success} />
+              <Phone size={17} color={colors.success} />
             </Pressable>
           </View>
         )}

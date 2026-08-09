@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import { AlertTriangle, X } from 'lucide-react-native';
 import type { DetectedFlag } from '@/lib/detectionEngine';
 
 interface FlagBannerProps {
@@ -57,7 +57,7 @@ export function FlagBanner({ flag, onDismiss }: FlagBannerProps) {
       <View
         style={[styles.iconWrap, { backgroundColor: colors.destructiveSoft }]}
       >
-        <Feather name="alert-triangle" size={18} color={colors.destructive} />
+        <AlertTriangle size={18} color={colors.destructive} />
       </View>
 
       <View style={styles.body}>
@@ -75,7 +75,7 @@ export function FlagBanner({ flag, onDismiss }: FlagBannerProps) {
         testID="dismiss-flag"
         style={({ pressed }) => [styles.close, pressed && styles.pressed]}
       >
-        <Feather name="x" size={16} color={colors.mutedForeground} />
+        <X size={16} color={colors.mutedForeground} />
       </Pressable>
     </Animated.View>
   );

@@ -1,0 +1,415 @@
+
+> @workspace/mobile@0.0.0 dev /home/runner/workspace/artifacts/mobile
+> EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_REPL_ID=$REPL_ID REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --localhost --port $PORT
+
+Starting project at /home/runner/workspace/artifacts/mobile
+React Compiler enabled
+Starting Metro Bundler
+▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+█ ▄▄▄▄▄ █▀ █▀▀██▄▄  ▄ █▀▄██▀▀ █ ▄▄▄▄▄ █
+█ █   █ █▀ ▄ ██▄█ ▀█▄▀▄▀▄▀▀▄ ▄█ █   █ █
+█ █▄▄▄█ █▀█ █▄   ▀ ▄▄  █▄█▄▄▀▄█ █▄▄▄█ █
+█▄▄▄▄▄▄▄█▄█▄█ ▀▄▀▄█▄█▄▀ █ █▄▀▄█▄▄▄▄▄▄▄█
+█ ▄▄▄▄█▄▄ ▄▄█▄█▄ ▀   ▀█  ▀▄▄▄▄▄█ █▄▀▄██
+█  ▄▀▄█▄ ▀▀  ▄█▀█▀▄▀▀▄ █▀▄▄▄  ▀ ▄▄▀▄▀▄█
+█▀▀▀▀ █▄   ▀▄▀▀▀▀▄▄█▀ █▀▀▄▄▀███▄▄▄▀ ▄██
+█   ▀█▄▄ ▄  █▀ ▄ ▄▄ ▀▀ ▀▀ █▀ ▀ ▀▄█▄██▄█
+█▀█▄ █▀▄▀ ███▄█▄ ▀▄▀ █▀ ▀▀▄▄▄▄▀▄▀▄ ▄▀██
+█▀█ ▄▄▀▄█▄   ▄█▀█▀██▀ ▀ ███   ▄ ▄█▀██ █
+██▀▄█  ▄██▄█▄▀▀▀▀█▄█ ▀█▄   ▀▄▄▄▄▀▄█▄▀▄█
+█▀▀█▀  ▄ █ ▄█▀ ▄▄▀█ ██▀▀█ █▀▄    ▀ ▄▄ █
+█▀█ ██ ▄▄█ ██▄█▄▄  ▀▀ █▀▀▀▄▄▄▄▀▄█▄▀ ▀██
+█ █ ▄▀▀▄▀▀▄▄ ▄█▀  █▀██ ▀█ █ ▄██▀█▀▄█  █
+█▄███▄▄▄▄  ▄▄▀▀▀▄▀ ▀  ▀ ▀▀▄▀  ▄▄▄ ▄▄▄▄█
+█ ▄▄▄▄▄ █▄▄▀█▀ ▄ ▀█▄█ ▀████▄█ █▄█  █  █
+█ █   █ █ ▀▄█▄█▄▄▀▄█▀▀█   ▄▀▄▄    ▀▄▀ █
+█ █▄▄▄█ █  █ ▄█▀▄▀█▀▀▀ ██▄█▀▀ ▀▀▀█▀█▄ █
+█▄▄▄▄▄▄▄█▄▄█▄█████▄▄▄█████▄█▄█▄▄█▄█▄▄▄█
+
+› Metro waiting on
+exp://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev
+› Scan the QR code above with Expo Go (Android) or the Camera app (iOS)
+
+› Web is waiting on http://localhost:18115
+
+› Using Expo Go
+› Press s │ switch to development build
+
+› Press a │ open Android
+› Press w │ open web
+
+› Press j │ open debugger
+› Press r │ reload app
+› Press m │ toggle menu
+› shift+m │ more tools
+› Press o │ open project code in your editor
+
+› Press ? │ show all commands
+
+Logs for your project will appear below. Press Ctrl+C to exit.
+Web Bundled 9286ms node_modules/.pnpm/expo-router@6.0.24_@types+react-dom@19.1.11_@types+react@19.1.17__@types+react@19.1.17__fdb348e3fa81840b33cbb7dec3670e5a/node_modules/expo-router/entry.js (1428 modules)
+ LOG  [web] Logs will appear in the browser console
+Android Bundled 13248ms node_modules/.pnpm/expo-router@6.0.24_@types+react-dom@19.1.11_@types+react@19.1.17__@types+react@19.1.17__fdb348e3fa81840b33cbb7dec3670e5a/node_modules/expo-router/entry.js (1707 modules)
+Android Bundled 189ms node_modules/.pnpm/expo-router@6.0.24_@types+react-dom@19.1.11_@types+react@19.1.17__@types+react@19.1.17__fdb348e3fa81840b33cbb7dec3670e5a/node_modules/expo-router/entry.js (1 module)
+ ERROR  [Error: Uncaught (in promise, id: 0) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 7) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 1) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 3) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 2) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 4) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 5) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 6) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 8) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 9) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 10) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 11) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 13) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 12) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 14) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 15) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 17) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 16) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+ ERROR  [Error: Uncaught (in promise, id: 18) Error: Call to function 'ExpoAsset.downloadAsync' has been rejected.
+→ Caused by: Unable to download asset from url: http://8a68d198-aa3a-4e8e-b754-0ee8f1e9e414-00-2f9gnax9wk9rx.expo.sisko.replit.dev/assets/?unstable_path=.%2F..%2F..%2Fnode_modules%2F.pnpm%2F%40expo%2Bvector-icons%4015.1.1_expo-font%4014.0.12_expo%4054.0.36_react-native%400.81.5_%40babel%2Bcor_a41bb4d976a7f6ee80706309dbb4442d%2Fnode_modules%2F%40expo%2Fvector-icons%2Fbuild%2Fvendor%2Freact-native-vector-icons%2FFonts%2FFeather.ttf&platform=android&hash=ca4b48e04dc1ce10bfbddb262c8b835f] 
+
+Code: construct.js
+  2 | var setPrototypeOf = require("./setPrototypeOf.js");
+  3 | function _construct(t, e, r) {
+> 4 |   if (isNativeReflectConstruct()) return Reflect.construct.apply(null, arguments);
+    |                                                                 ^
+  5 |   var o = [null];
+  6 |   o.push.apply(o, e);
+  7 |   var p = new (t.bind.apply(t, o))();
+Call Stack
+  construct (artifacts/mobile/<native>)
+  apply (artifacts/mobile/<native>)
+  _construct (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/construct.js:4:65)
+  Wrapper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/wrapNativeSuper.js:15:23)
+  construct (artifacts/mobile/<native>)
+  _callSuper (node_modules/.pnpm/@babel+runtime@7.29.7/node_modules/@babel/runtime/helpers/callSuper.js:5:108)
+  constructor (node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.7_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/src/errors/CodedError.ts:11:5)
+Android Bundled 77ms node_modules/.pnpm/expo-router@6.0.24_@types+react-dom@19.1.11_@types+react@19.1.17__@types+react@19.1.17__fdb348e3fa81840b33cbb7dec3670e5a/node_modules/expo-router/entry.js (1 module)

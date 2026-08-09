@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import { Mic, MicOff, PhoneOff, Volume1, Volume2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -336,11 +336,11 @@ export default function LiveCallScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Feather
-            name={muted ? 'mic-off' : 'mic'}
-            size={20}
-            color={muted ? colors.background : colors.foreground}
-          />
+          {muted ? (
+            <MicOff size={20} color={colors.background} />
+          ) : (
+            <Mic size={20} color={colors.foreground} />
+          )}
         </Pressable>
 
         <Pressable
@@ -352,7 +352,7 @@ export default function LiveCallScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Feather name="phone-off" size={24} color="#FFFFFF" />
+          <PhoneOff size={24} color="#FFFFFF" />
         </Pressable>
 
         <Pressable
@@ -366,11 +366,11 @@ export default function LiveCallScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Feather
-            name={speaker ? 'volume-2' : 'volume-1'}
-            size={20}
-            color={speaker ? colors.background : colors.foreground}
-          />
+          {speaker ? (
+            <Volume2 size={20} color={colors.background} />
+          ) : (
+            <Volume1 size={20} color={colors.foreground} />
+          )}
         </Pressable>
       </View>
     </View>

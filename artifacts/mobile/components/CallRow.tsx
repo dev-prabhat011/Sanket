@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { Feather } from '@expo/vector-icons';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, ShieldOff } from 'lucide-react-native';
 import { Avatar } from '@/components/Avatar';
 import type { CallRecord } from '@/lib/callStorage';
 import { formatDurationLabel, formatShortTimestamp } from '@/lib/format';
@@ -16,13 +16,7 @@ export function CallRow({ call, onPress }: CallRowProps) {
   const display = call.name ?? call.number;
   const missed = call.direction === 'missed';
 
-  const directionIcon: React.ComponentProps<typeof Feather>['name'] =
-    call.direction === 'outgoing'
-      ? 'arrow-up-right'
-      : call.direction === 'missed'
-        ? 'arrow-down-left'
-        : 'arrow-down-left';
-
+  const DirectionIcon = call.direction === 'outgoing' ? ArrowUpRight : ArrowDownLeft;
   const directionColor = missed ? colors.destructive : colors.mutedForeground;
 
   return (
@@ -60,7 +54,7 @@ export function CallRow({ call, onPress }: CallRowProps) {
             <View
               style={[styles.badge, { backgroundColor: colors.destructiveSoft }]}
             >
-              <Feather name="shield-off" size={11} color={colors.destructive} />
+              <ShieldOff size={11} color={colors.destructive} />
               <Text style={[styles.badgeText, { color: colors.destructive }]}>
                 Flagged
               </Text>
@@ -69,7 +63,7 @@ export function CallRow({ call, onPress }: CallRowProps) {
         </View>
 
         <View style={styles.metaRow}>
-          <Feather name={directionIcon} size={13} color={directionColor} />
+          <DirectionIcon size={13} color={directionColor} />
           <Text style={[styles.meta, { color: colors.mutedForeground }]}>
             {call.direction === 'missed'
               ? 'Missed'
@@ -93,7 +87,7 @@ export function CallRow({ call, onPress }: CallRowProps) {
         <Text style={[styles.time, { color: colors.mutedForeground }]}>
           {formatShortTimestamp(call.timestamp)}
         </Text>
-        <Feather name="chevron-right" size={16} color={colors.border} />
+        <ChevronRight size={16} color={colors.border} />
       </View>
     </Pressable>
   );
