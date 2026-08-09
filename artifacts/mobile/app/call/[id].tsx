@@ -33,6 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { ReportSheet } from '@/components/ReportSheet';
 import { RiskScoreCard } from '@/components/RiskScoreCard';
+import { ScriptSafeText } from '@/components/ScriptSafeText';
 import { WEB_BOTTOM_INSET, WEB_TOP_INSET } from '@/components/ScreenHeader';
 import { useCallHistory } from '@/context/CallHistoryContext';
 import { useReports } from '@/context/ReportsContext';
@@ -567,9 +568,12 @@ export default function CallDetailScreen() {
                       style={styles.lineIcon}
                     />
                   ) : null}
-                  <Text style={[styles.lineText, { color: colors.foreground }]}>
+                  {/* Transcripts may be Hindi; Inter has no Devanagari. */}
+                  <ScriptSafeText
+                    style={[styles.lineText, { color: colors.foreground }]}
+                  >
                     {line.text}
-                  </Text>
+                  </ScriptSafeText>
                 </View>
               ))}
             </View>

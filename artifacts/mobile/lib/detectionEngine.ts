@@ -25,13 +25,45 @@
  * makes the ask.
  */
 
+/**
+ * `kyc_pressure` and `account_threat` are raised only by the Hindi
+ * conversation engine (`conversationAnalysis.ts`); the English keyword engine
+ * below has no rule for them. They still carry real weights in
+ * `CATEGORY_WEIGHTS`, so a flag list from either engine scores identically
+ * through `scoreFromCategories`.
+ */
 export type FlagCategory =
   | 'otp'
   | 'urgency'
   | 'impersonation'
   | 'remote_access'
   | 'payment'
-  | 'too_good';
+  | 'too_good'
+  | 'kyc_pressure'
+  | 'account_threat';
+
+/**
+ * The single source of truth for how much each category contributes to a risk
+ * score, whatever language the call was in.
+ *
+ * Both detection engines read their weights from here, so re-scoring a
+ * persisted `DetectedFlag[]` through `scoreFromCategories` always reproduces
+ * the score the live call showed. Keeping two tables in sync by hand is
+ * exactly how those two numbers drift apart.
+ *
+ * `Record<FlagCategory, number>` is deliberate: adding a category to the union
+ * without giving it a weight is a compile error, not a silent zero.
+ */
+export const CATEGORY_WEIGHTS: Record<FlagCategory, number> = {
+  otp: 30,
+  urgency: 15,
+  impersonation: 20,
+  remote_access: 25,
+  payment: 20,
+  too_good: 15,
+  kyc_pressure: 18,
+  account_threat: 26,
+};
 
 export interface FlagDefinition {
   category: FlagCategory;
@@ -55,7 +87,8 @@ export const FRAUD_THRESHOLD = 50;
 /* Keyword tables                                                             */
 /* -------------------------------------------------------------------------- */
 
-interface CategoryRule extends FlagDefinition {
+/** Weights live in `CATEGORY_WEIGHTS`, never inline on a rule. */
+interface CategoryRule extends Omit<FlagDefinition, 'weight'> {
   keywords: string[];
   patterns?: RegExp[];
 }
@@ -64,7 +97,6 @@ const RULES: CategoryRule[] = [
   {
     category: 'otp',
     label: 'OTP / PIN request',
-    weight: 30,
     action:
       "No bank or government body will ever ask for your OTP or PIN. Hang up and call your bank's official number directly.",
     keywords: [
@@ -82,7 +114,6 @@ const RULES: CategoryRule[] = [
   {
     category: 'urgency',
     label: 'Urgency & fear pressure',
-    weight: 15,
     action:
       'Scammers create false urgency. No legitimate agency demands instant action by phone.',
     keywords: [
@@ -98,7 +129,6 @@ const RULES: CategoryRule[] = [
   {
     category: 'impersonation',
     label: 'Impersonation + request',
-    weight: 20,
     action:
       'Verify independently — call back using the number from their official website, not one given on this call.',
     keywords: [], // handled by the dedicated check below
@@ -106,7 +136,6 @@ const RULES: CategoryRule[] = [
   {
     category: 'remote_access',
     label: 'Remote access attempt',
-    weight: 25,
     action: 'Never install remote-access software during an unsolicited call.',
     keywords: [
       'anydesk',
@@ -120,7 +149,6 @@ const RULES: CategoryRule[] = [
   {
     category: 'payment',
     label: 'Payment pressure',
-    weight: 20,
     action:
       'Legitimate refunds are never collected by asking you to pay first. Do not transfer anything.',
     keywords: [
@@ -134,7 +162,6 @@ const RULES: CategoryRule[] = [
   {
     category: 'too_good',
     label: 'Too good to be true',
-    weight: 15,
     action:
       'Unsolicited prize claims asking for payment or details first are a classic scam pattern.',
     keywords: ["you've won", 'you have won', 'lottery', 'prize', 'claim your reward'],
@@ -280,7 +307,7 @@ function stripKeywords(rule: CategoryRule): FlagDefinition {
   return {
     category: rule.category,
     label: rule.label,
-    weight: rule.weight,
+    weight: CATEGORY_WEIGHTS[rule.category],
     action: rule.action,
   };
 }
@@ -291,10 +318,10 @@ function stripKeywords(rule: CategoryRule): FlagDefinition {
  */
 export function scoreFromCategories(categories: FlagCategory[]): number {
   const unique = Array.from(new Set(categories));
-  const total = unique.reduce((sum, category) => {
-    const rule = RULES.find((r) => r.category === category);
-    return sum + (rule ? rule.weight : 0);
-  }, 0);
+  const total = unique.reduce(
+    (sum, category) => sum + CATEGORY_WEIGHTS[category],
+    0,
+  );
   return Math.min(100, total);
 }
 

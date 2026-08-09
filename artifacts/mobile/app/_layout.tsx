@@ -39,6 +39,13 @@ function RootLayoutNav() {
           gestureEnabled: false,
         }}
       />
+      <Stack.Screen
+        name="call/demo"
+        options={{
+          animation: 'slide_from_bottom',
+          gestureEnabled: false,
+        }}
+      />
       <Stack.Screen name="call/[id]" />
     </Stack>
   );

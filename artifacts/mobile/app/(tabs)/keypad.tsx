@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import {
+  ChevronRight,
   Delete,
   type LucideIcon,
   PhoneCall,
@@ -21,6 +22,7 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader, WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
+import { ScriptSafeText } from '@/components/ScriptSafeText';
 import {
   CLASSIFICATION_LABEL,
   normalizeNumber,
@@ -331,6 +333,40 @@ export default function KeypadScreen() {
             <PhoneCall size={19} color="#04170B" />
             <Text style={styles.callText}>Start call</Text>
           </Pressable>
+
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+          {/* Hindi conversation screening: the caller is an unknown number,
+              so the risk score comes entirely from what is said. */}
+          <Pressable
+            onPress={() => {
+              tap(Haptics.ImpactFeedbackStyle.Medium);
+              router.push('/call/demo');
+            }}
+            testID="start-hindi-call"
+            style={({ pressed }) => [
+              styles.hindiButton,
+              {
+                backgroundColor: colors.elevated,
+                borderColor: colors.border,
+                borderRadius: colors.radius,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.hindiFlag}>🇮🇳</Text>
+            <View style={styles.hindiCopy}>
+              <ScriptSafeText
+                style={[styles.hindiTitle, { color: colors.foreground }]}
+              >
+                हिन्दी कॉल स्क्रीन करें
+              </ScriptSafeText>
+              <Text style={[styles.hindiSub, { color: colors.mutedForeground }]}>
+                Screen a Hindi call · scored from the conversation
+              </Text>
+            </View>
+            <ChevronRight size={16} color={colors.mutedForeground} />
+          </Pressable>
         </View>
       </ScrollView>
     </View>
@@ -471,5 +507,33 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginTop: 2,
+  },
+  hindiButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  hindiFlag: {
+    fontSize: 20,
+  },
+  hindiCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  hindiTitle: {
+    fontSize: 15,
+    lineHeight: 23,
+    fontWeight: '600',
+  },
+  hindiSub: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 11.5,
   },
 });

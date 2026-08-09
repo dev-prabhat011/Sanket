@@ -35,3 +35,27 @@ without any visible warning.
 **How to apply:** after editing a script for a caller that has reputation data,
 add up the unique red-flag category weights it triggers and keep the total below
 that caller's reputation score.
+
+If a scripted caller is specified to climb through score thresholds during the
+call, give them a number with no reputation entry at all. A known caller is
+pinned to `max(reputation, transcript)` from the first second, so the climb
+cannot happen and the verdict is spoiled before anyone speaks.
+
+# One weight table, shared by every detection engine
+
+Red-flag category weights live in exactly one exported record keyed by the
+category union, and every detection engine resolves its weights from it. No
+engine and no rule definition carries an inline weight literal.
+
+**Why:** a second engine (a different language, a different matching strategy)
+that keeps its own weights makes a persisted flag list score differently
+depending on which code path re-scores it — the live call shows one number and
+any later recomputation from the stored flags shows another. Typing the table as
+`Record<Category, number>` also turns "added a category but forgot its weight"
+from a silent zero into a compile error.
+
+**How to apply:** when adding a category, add it to the union and the weight
+table together. When adding an engine, import the shared table rather than
+declaring weights beside the new rules, and confirm that re-scoring the engine's
+own persisted flags through the shared scoring function reproduces the score the
+live screen displayed.

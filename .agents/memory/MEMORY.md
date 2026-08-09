@@ -1,1 +1,2 @@
-- [Sanket risk rendering](sanket-risk-rendering.md) — every screen must derive a caller's verdict from the shared assessment + shared score components, never its own arithmetic.
+- [Sanket risk rendering](sanket-risk-rendering.md) — every screen must derive a caller's verdict from the shared assessment + shared score components, never its own arithmetic; one shared weight table per project.
+- [Devanagari text rendering](devanagari-text-rendering.md) — Inter has no Devanagari glyphs, so Hindi styled with Inter renders as tofu; fails silently and only on device.
