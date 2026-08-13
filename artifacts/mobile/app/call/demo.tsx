@@ -26,6 +26,7 @@ import {
 } from '@/lib/callStorage';
 import {
   analyzeConversation,
+  logThreatTelemetry,
   toDetectedFlags,
 } from '@/lib/conversationAnalysis';
 import { formatDuration } from '@/lib/format';
@@ -44,6 +45,12 @@ import {
   type TranscriptEvent,
   type TranscriptProvider,
 } from '@/lib/transcriptProvider';
+import {
+  SCENARIOS,
+  getScenario,
+  CBI_DIGITAL_ARREST_SCENARIO_ID,
+  type Scenario,
+} from '@/lib/scenarios';
 
 /**
  * The Hindi conversation-intelligence call.
@@ -62,6 +69,9 @@ export default function HindiDemoCallScreen() {
   const insets = useSafeAreaInsets();
   const { addCall } = useCallHistory();
 
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>(CBI_DIGITAL_ARREST_SCENARIO_ID);
+  const currentScenario = useMemo(() => getScenario(selectedScenarioId), [selectedScenarioId]);
+
   const [events, setEvents] = useState<TranscriptEvent[]>([]);
   const [elapsed, setElapsed] = useState<number>(0);
   const [ended, setEnded] = useState<boolean>(false);
@@ -70,8 +80,6 @@ export default function HindiDemoCallScreen() {
   const scrollRef = useRef<ScrollView | null>(null);
   const signalCount = useRef<number>(0);
   const providerRef = useRef<TranscriptProvider | null>(null);
-  // One-shot lock: `ended` is state and does not settle before the awaited
-  // persistence below, so a double tap would otherwise save the call twice.
   const endingRef = useRef<boolean>(false);
 
   /* ------------------------------------------------------------- timer */
@@ -83,9 +91,16 @@ export default function HindiDemoCallScreen() {
 
   /* ------------------------------------------------ transcript streaming */
   useEffect(() => {
+    setEvents([]);
+    signalCount.current = 0;
+    
+    if (providerRef.current) {
+      providerRef.current.stop();
+    }
+
     const provider = new LocalDemoTranscriptProvider({
-      lines: HINDI_DEMO_LINES,
-      language: 'hi',
+      lines: currentScenario.lines,
+      language: currentScenario.language,
       speaker: 'caller',
       firstDelayMs: HINDI_DEMO_FIRST_DELAY_MS,
       intervalMs: HINDI_DEMO_LINE_INTERVAL_MS,
@@ -98,7 +113,7 @@ export default function HindiDemoCallScreen() {
       provider.stop();
       providerRef.current = null;
     };
-  }, []);
+  }, [selectedScenarioId, currentScenario]);
 
   /* ------------------------------------------------------------ analysis */
   // Recomputed from scratch on every new line: pure, cumulative, deterministic.
@@ -115,13 +130,13 @@ export default function HindiDemoCallScreen() {
   const assessment = useMemo(
     () =>
       assessCall({
-        number: HINDI_DEMO_CALLER.number,
-        name: HINDI_DEMO_CALLER.name,
+        number: currentScenario.callerNumber,
+        name: currentScenario.callerName,
         analyzed: events.length > 0,
         transcriptScore: analysis.riskScore,
         transcriptFlags: flags,
       }),
-    [analysis.riskScore, events.length, flags],
+    [analysis.riskScore, currentScenario.callerName, currentScenario.callerNumber, events.length, flags],
   );
 
   // Buzz once per newly detected signal, not on every re-render.
@@ -141,9 +156,6 @@ export default function HindiDemoCallScreen() {
     if (endingRef.current) return;
     endingRef.current = true;
 
-    // Stop the stream synchronously, before awaiting anything: otherwise a line
-    // could land mid-save and the persisted record would disagree with what the
-    // user just watched.
     providerRef.current?.stop();
     setEnded(true);
 
@@ -159,8 +171,8 @@ export default function HindiDemoCallScreen() {
     const score = assessment.score ?? 0;
     const record: CallRecord = {
       id: createId(),
-      name: HINDI_DEMO_CALLER.name,
-      number: HINDI_DEMO_CALLER.number,
+      name: currentScenario.callerName,
+      number: currentScenario.callerNumber,
       direction: 'incoming',
       timestamp: Date.now(),
       durationSec: elapsed,
@@ -172,6 +184,16 @@ export default function HindiDemoCallScreen() {
     };
 
     await addCall(record);
+
+    // Persist end-of-call threat telemetry to Supabase/Drizzle backend
+    logThreatTelemetry({
+      callId: record.id,
+      threatLevel: score >= 65 ? 'HIGH_RISK' : score >= 25 ? 'SUSPICIOUS' : 'SAFE',
+      tacticDetected: flags.map(f => f.label).join(', ') || 'NONE',
+      confidenceScore: Math.min(1.0, (score / 100) + 0.1),
+      languageCode: events[0]?.language || 'hi-IN',
+    }).catch((e) => console.warn('Telemetry error:', e));
+
     router.replace(`/call/${record.id}`);
   }, [
     addCall,
@@ -194,6 +216,44 @@ export default function HindiDemoCallScreen() {
         { backgroundColor: colors.background, paddingTop: topInset + 10 },
       ]}
     >
+      {/* ------------------------------------------- Scenario Selector */}
+      <View style={styles.scenarioSelectorWrap}>
+        <Text style={[styles.scenarioSelectorTitle, { color: colors.mutedForeground }]}>
+          DEMO SCENARIO SIMULATION
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scenarioChipsScroll}
+        >
+          {SCENARIOS.map((scenario) => {
+            const isSelected = scenario.id === selectedScenarioId;
+            return (
+              <Pressable
+                key={scenario.id}
+                onPress={() => setSelectedScenarioId(scenario.id)}
+                style={[
+                  styles.scenarioChip,
+                  {
+                    backgroundColor: isSelected ? colors.primary : colors.elevated,
+                    borderColor: isSelected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.scenarioChipText,
+                    { color: isSelected ? '#FFFFFF' : colors.foreground },
+                  ]}
+                >
+                  {scenario.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
       <ScrollView
         ref={scrollRef}
         onContentSizeChange={() =>
@@ -215,7 +275,7 @@ export default function HindiDemoCallScreen() {
             ]}
           >
             <Avatar
-              label={HINDI_DEMO_CALLER.name}
+              label={currentScenario.callerName}
               size={64}
               color={isFraud ? '#7F1D1D' : undefined}
             />
@@ -225,10 +285,10 @@ export default function HindiDemoCallScreen() {
             numberOfLines={1}
             style={[styles.callerName, { color: colors.foreground }]}
           >
-            {HINDI_DEMO_CALLER.name}
+            {currentScenario.callerName}
           </Text>
           <Text style={[styles.callerMeta, { color: colors.mutedForeground }]}>
-            {HINDI_DEMO_CALLER.number} · Incoming
+            {currentScenario.callerNumber} · Incoming Call
           </Text>
           <Text style={[styles.timer, { color: colors.foreground }]}>
             {formatDuration(elapsed)}
@@ -244,11 +304,13 @@ export default function HindiDemoCallScreen() {
           testID="language-detected"
         >
           <Languages size={14} color={colors.primary} />
-          <Text style={styles.flag}>{HINDI_DEMO_CALLER.languageFlag}</Text>
+          <Text style={styles.flag}>
+            {currentScenario.language === 'hi' ? '🇮🇳' : currentScenario.language === 'ta' ? '🇮🇳' : '🇬🇧'}
+          </Text>
           <ScriptSafeText
             style={[styles.languageValue, { color: colors.foreground }]}
           >
-            {HINDI_DEMO_CALLER.languageLabel}
+            {currentScenario.language === 'hi' ? 'हिन्दी' : currentScenario.language === 'ta' ? 'தமிழ்' : 'English'}
           </ScriptSafeText>
           <Text
             style={[styles.languageCaption, { color: colors.mutedForeground }]}
@@ -749,5 +811,29 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
     transform: [{ scale: 0.985 }],
+  },
+  scenarioSelectorWrap: {
+    paddingVertical: 8,
+    gap: 6,
+  },
+  scenarioSelectorTitle: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    paddingHorizontal: 20,
+  },
+  scenarioChipsScroll: {
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  scenarioChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  scenarioChipText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
   },
 });

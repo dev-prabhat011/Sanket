@@ -42,6 +42,18 @@ export type FlagCategory =
   | 'kyc_pressure'
   | 'account_threat';
 
+import i18n from './i18n';
+import { normalizeLanguageCode, type TranscriptLanguage } from './transcriptProvider';
+
+/**
+ * Dynamically switches UI language in react-i18next based on detected language_code from STT pipeline.
+ */
+export function updateDetectedLanguage(languageCode: string): TranscriptLanguage {
+  const normalized = normalizeLanguageCode(languageCode);
+  i18n.changeLanguage(normalized);
+  return normalized;
+}
+
 /**
  * The single source of truth for how much each category contributes to a risk
  * score, whatever language the call was in.

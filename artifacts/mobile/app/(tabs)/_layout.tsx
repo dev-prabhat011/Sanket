@@ -51,7 +51,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Recents',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size }: { color: string; size?: number }) => (
             <Clock size={size ?? 22} color={color} />
           ),
         }}
@@ -60,7 +60,7 @@ export default function TabLayout() {
         name="contacts"
         options={{
           title: 'Contacts',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size }: { color: string; size?: number }) => (
             <Users size={size ?? 22} color={color} />
           ),
         }}
@@ -69,7 +69,7 @@ export default function TabLayout() {
         name="keypad"
         options={{
           title: 'Keypad',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size }: { color: string; size?: number }) => (
             <Grid3X3 size={size ?? 22} color={color} />
           ),
         }}

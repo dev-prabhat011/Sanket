@@ -2,20 +2,19 @@
  * Sanket — transcript provider abstraction
  * ========================================
  *
- * No screen ever talks to a speech-to-text vendor directly. Screens consume a
- * `TranscriptProvider`, which emits a `TranscriptEvent` each time a new line of
- * speech is recognised.
+ * Screens consume a `TranscriptProvider`, which emits a `TranscriptEvent` each time
+ * a new line of speech is recognised.
  *
  *   TranscriptProvider
- *     ├── LocalDemoTranscriptProvider   (today — scripted, offline, no network)
- *     └── SarvamTranscriptProvider      (future — real speech-to-text)
- *
- * A future provider only has to emit the same `TranscriptEvent` shape on the
- * same callback, and the UI keeps working unchanged. That is the whole point of
- * this indirection: the demo is swappable, the interface is not.
+ *     ├── LocalDemoTranscriptProvider   (scripted offline replay)
+ *     └── SarvamTranscriptProvider      (real-time Sarvam AI WebSocket speech-to-text)
  */
 
-export type TranscriptLanguage = 'hi' | 'en';
+declare const process: any;
+
+import i18n from './i18n';
+
+export type TranscriptLanguage = 'hi' | 'en' | 'ta';
 export type TranscriptSpeaker = 'caller' | 'user';
 
 /** One recognised utterance. This shape is the contract with the UI. */
@@ -30,10 +29,12 @@ export interface TranscriptEvent {
 export interface TranscriptProvider {
   /** Begin emitting events. Calling again before `stop()` is a no-op. */
   start(onEvent: (event: TranscriptEvent) => void): void;
-  /** Stop emitting and release any timers. Safe to call repeatedly. */
+  /** Stop emitting and release any timers or sockets. Safe to call repeatedly. */
   stop(): void;
   /** True once the source has no more lines to emit. */
   isFinished(): boolean;
+  /** Optional audio chunk ingestion method for microphone streaming */
+  sendAudioChunk?(chunk: ArrayBuffer | string): void;
 }
 
 export interface LocalDemoTranscriptOptions {
@@ -46,12 +47,17 @@ export interface LocalDemoTranscriptOptions {
   intervalMs?: number;
 }
 
+/** Normalize language codes from Sarvam STT ('hi-IN', 'ta-IN', 'en-IN') to app format ('hi', 'ta', 'en') */
+export function normalizeLanguageCode(rawCode?: string): TranscriptLanguage {
+  if (!rawCode) return 'hi';
+  const code = rawCode.toLowerCase();
+  if (code.startsWith('ta')) return 'ta';
+  if (code.startsWith('en')) return 'en';
+  return 'hi';
+}
+
 /**
  * Replays a scripted conversation on a timer.
- *
- * Deterministic by construction: the same script always produces the same
- * events in the same order, which is what lets the risk engine downstream be
- * reproducible for a live demo.
  */
 export class LocalDemoTranscriptProvider implements TranscriptProvider {
   private readonly lines: string[];
@@ -84,6 +90,9 @@ export class LocalDemoTranscriptProvider implements TranscriptProvider {
       }
       this.index += 1;
 
+      // Update i18n dynamic language if required
+      i18n.changeLanguage(this.language);
+
       onEvent({
         text,
         language: this.language,
@@ -112,5 +121,101 @@ export class LocalDemoTranscriptProvider implements TranscriptProvider {
 
   isFinished(): boolean {
     return this.index >= this.lines.length;
+  }
+}
+
+export interface SarvamTranscriptOptions {
+  serverWsUrl?: string;
+  fallbackLanguage?: TranscriptLanguage;
+}
+
+/**
+ * Real-Time STT WebSocket Provider connecting to Sarvam AI Proxy backend.
+ */
+export class SarvamTranscriptProvider implements TranscriptProvider {
+  private socket: WebSocket | null = null;
+  private running = false;
+  private finished = false;
+  private readonly serverWsUrl: string;
+  private readonly fallbackLanguage: TranscriptLanguage;
+  private onEventCallback: ((event: TranscriptEvent) => void) | null = null;
+
+  constructor(options?: SarvamTranscriptOptions) {
+    const domain = (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_DOMAIN) || 'localhost:3000';
+    const wsProtocol = domain.startsWith('https') ? 'wss' : 'ws';
+    this.serverWsUrl = options?.serverWsUrl || `${wsProtocol}://${domain.replace(/^https?:\/\//, '')}/api/stt`;
+    this.fallbackLanguage = options?.fallbackLanguage || 'hi';
+  }
+
+  start(onEvent: (event: TranscriptEvent) => void): void {
+    if (this.running) return;
+    this.running = true;
+    this.finished = false;
+    this.onEventCallback = onEvent;
+
+    try {
+      this.socket = new WebSocket(this.serverWsUrl);
+
+      this.socket.onopen = () => {
+        console.log('[SarvamTranscriptProvider] Connected to STT WebSocket');
+      };
+
+      this.socket.onmessage = (messageEvent) => {
+        try {
+          const data = JSON.parse(messageEvent.data);
+          if (data.type === 'transcript' && data.text) {
+            const lang = normalizeLanguageCode(data.language_code || this.fallbackLanguage);
+
+            // Dynamically update UI language via react-i18next
+            i18n.changeLanguage(lang);
+
+            if (this.onEventCallback) {
+              this.onEventCallback({
+                text: data.text,
+                language: lang,
+                timestamp: data.timestamp || Date.now(),
+                speaker: data.speaker || 'caller',
+              });
+            }
+          }
+        } catch (err) {
+          console.error('[SarvamTranscriptProvider] Error parsing WebSocket message:', err);
+        }
+      };
+
+      this.socket.onerror = (error) => {
+        console.warn('[SarvamTranscriptProvider] WebSocket error:', error);
+      };
+
+      this.socket.onclose = () => {
+        console.log('[SarvamTranscriptProvider] WebSocket closed');
+        this.finished = true;
+        this.running = false;
+      };
+    } catch (e) {
+      console.error('[SarvamTranscriptProvider] Failed to initiate WebSocket:', e);
+      this.running = false;
+      this.finished = true;
+    }
+  }
+
+  sendAudioChunk(chunk: ArrayBuffer | string): void {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(chunk);
+    }
+  }
+
+  stop(): void {
+    this.running = false;
+    this.finished = true;
+    if (this.socket) {
+      this.socket.close();
+      this.socket = null;
+    }
+    this.onEventCallback = null;
+  }
+
+  isFinished(): boolean {
+    return this.finished;
   }
 }

@@ -42,6 +42,8 @@ function trustFor(contact: Contact) {
   };
 }
 
+const FlatListAny: any = FlatList;
+
 export default function ContactsScreen() {
   const colors = useColors();
   const router = useRouter();
@@ -71,13 +73,13 @@ export default function ContactsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Contacts" subtitle={`${CONTACTS.length} people`} />
 
-      <FlatList
+      <FlatListAny
         data={CONTACTS}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={[styles.list, { paddingBottom: bottomPad }]}
+        keyExtractor={(item: any) => item.id}
+        contentContainerStyle={StyleSheet.flatten([styles.list, { paddingBottom: bottomPad }]) as any}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        renderItem={({ item }) => {
+        renderItem={({ item }: { item: typeof CONTACTS[number] }) => {
           const trust = trustFor(item);
           return (
           <View

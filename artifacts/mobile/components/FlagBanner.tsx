@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { AlertTriangle, X } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import type { DetectedFlag } from '@/lib/detectionEngine';
 
 interface FlagBannerProps {
@@ -18,12 +19,11 @@ interface FlagBannerProps {
 }
 
 /**
- * In-call warning card. Slides down from the top of the transcript area and is
- * kept on screen by the parent for at least four seconds before it can be
- * replaced by the next flag in the queue.
+ * In-call warning card with dynamic react-i18next multilingual support.
  */
 export function FlagBanner({ flag, onDismiss }: FlagBannerProps) {
   const colors = useColors();
+  const { t } = useTranslation();
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -40,6 +40,9 @@ export function FlagBanner({ flag, onDismiss }: FlagBannerProps) {
     inputRange: [0, 1],
     outputRange: [-24, 0],
   });
+
+  const headerText = flag.category === 'otp' ? t('do_not_share_otp') : flag.label.toUpperCase();
+  const actionText = flag.category === 'otp' ? t('do_not_share_otp') : flag.action;
 
   return (
     <Animated.View
@@ -62,10 +65,10 @@ export function FlagBanner({ flag, onDismiss }: FlagBannerProps) {
 
       <View style={styles.body}>
         <Text style={[styles.label, { color: colors.destructive }]}>
-          {flag.label.toUpperCase()}
+          {headerText}
         </Text>
         <Text style={[styles.action, { color: colors.foreground }]}>
-          {flag.action}
+          {actionText}
         </Text>
       </View>
 

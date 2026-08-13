@@ -1,7 +1,9 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Platform, StyleSheet, Text, Vibration, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { useTranslation } from 'react-i18next';
 import { RiskMeter } from '@/components/RiskMeter';
 import {
   CLASSIFICATION_LABEL,
@@ -20,10 +22,7 @@ interface RiskScoreCardProps {
 /**
  * The single place risk is rendered as a score.
  *
- * Every screen that needs to show "how risky is this caller" uses this
- * component — it owns the classification label, the large NN / 100 readout and
- * the animated meter (reused from `RiskMeter`), so the visual language cannot
- * drift between screens.
+ * Implements Haptic Buzzer Warning System and Dynamic Multilingual UI (`react-i18next`).
  */
 export function RiskScoreCard({
   score,
@@ -32,7 +31,28 @@ export function RiskScoreCard({
   size = 'large',
 }: RiskScoreCardProps) {
   const colors = useColors();
+  const { t } = useTranslation();
   const large = size === 'large';
+  const lastStateRef = useRef<RiskClassification | null>(null);
+
+  /* ------------------------------------------------ Haptic Feedback Pipeline */
+  useEffect(() => {
+    if (!classification || classification === lastStateRef.current) return;
+    lastStateRef.current = classification;
+
+    if (Platform.OS === 'web') return;
+
+    if (classification === 'SUSPICIOUS') {
+      // Subtle warning pulse for suspicious state
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    } else if (classification === 'LIKELY_FRAUD') {
+      // Aggressive error vibration combined with Android Vibration API pattern
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      if (Platform.OS === 'android') {
+        Vibration.vibrate([0, 400, 200, 400, 200, 600]);
+      }
+    }
+  }, [classification]);
 
   const accent =
     classification === 'LIKELY_FRAUD'
@@ -58,6 +78,12 @@ export function RiskScoreCard({
       : classification === null
         ? ShieldQuestion
         : ShieldAlert;
+
+  const classificationText = classification
+    ? t(`risk_classification_${classification.toLowerCase()}`, {
+        defaultValue: CLASSIFICATION_LABEL[classification],
+      })
+    : '';
 
   /* --------------------------------------------- unverifiable caller state */
   if (score === null || classification === null) {
@@ -115,7 +141,7 @@ export function RiskScoreCard({
           ]}
           testID="risk-classification"
         >
-          {CLASSIFICATION_LABEL[classification]}
+          {classificationText}
         </Text>
 
         <View style={styles.scoreRow}>

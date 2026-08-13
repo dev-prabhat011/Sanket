@@ -21,6 +21,9 @@ import {
 import { ScreenHeader, WEB_BOTTOM_INSET } from '@/components/ScreenHeader';
 import { useCallHistory } from '@/context/CallHistoryContext';
 import { assessCall } from '@/lib/callerReputation';
+import { type CallRecord } from '@/lib/callStorage';
+
+const FlatListAny: any = FlatList;
 
 export default function RecentsScreen() {
   const colors = useColors();
@@ -89,14 +92,14 @@ export default function RecentsScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <FlatList
+        <FlatListAny
           data={calls}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={[
+          keyExtractor={(item: any) => item.id}
+          contentContainerStyle={StyleSheet.flatten([
             styles.list,
             { paddingBottom: bottomPad },
             calls.length === 0 && styles.listEmpty,
-          ]}
+          ]) as any}
           scrollEnabled={calls.length > 0}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
@@ -107,7 +110,7 @@ export default function RecentsScreen() {
             ) : null
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          renderItem={({ item }) => (
+          renderItem={({ item }: { item: CallRecord }) => (
             <CallRow
               call={item}
               onPress={() => router.push(`/call/${item.id}`)}
