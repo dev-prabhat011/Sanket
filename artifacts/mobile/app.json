@@ -17,7 +17,17 @@
     "ios": {
       "supportsTablet": false
     },
-    "android": {},
+    "android": {
+      "permissions": [
+        "RECORD_AUDIO",
+        "SYSTEM_ALERT_WINDOW",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "READ_PHONE_STATE"
+      ],
+      "package": "com.sanket.callshield"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },

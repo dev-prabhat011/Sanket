@@ -6,6 +6,8 @@ import React, {
   useState,
 } from 'react';
 import {
+  ActivityIndicator,
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -20,8 +22,14 @@ import {
   Mic,
   MicOff,
   PhoneOff,
+  Radio,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
   Volume1,
   Volume2,
+  VolumeX,
+  Zap,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -44,11 +52,19 @@ import {
   type RiskAssessment,
 } from '@/lib/callerReputation';
 import {
+  computeAdaptiveMonitoringState,
   detectRedFlags,
   scoreFromCategories,
+  type CallChannelType,
   type DetectedFlag,
   type FlagCategory,
 } from '@/lib/detectionEngine';
+import {
+  analyzeSLMIntent,
+  logThreatTelemetry,
+  type SLMIntentResult,
+  type SLMThreatLevel,
+} from '@/lib/conversationAnalysis';
 import { formatDuration } from '@/lib/format';
 import {
   getScenario,
@@ -56,6 +72,12 @@ import {
   LINE_INTERVAL_MS,
   NORMAL_SCENARIO_ID,
 } from '@/lib/scenarios';
+import {
+  LiveAcousticTranscriptProvider,
+  LocalDemoTranscriptProvider,
+  type TranscriptEvent,
+  type TranscriptProvider,
+} from '@/lib/transcriptProvider';
 
 /** A flag banner stays on screen for at least this long before being replaced. */
 const BANNER_MIN_MS = 4000;
@@ -72,20 +94,18 @@ export default function LiveCallScreen() {
     name?: string;
     number?: string;
     direction?: string;
+    channel?: string;
+    mode?: 'live_acoustic' | 'simulated';
   }>();
 
   const callerName = params.name && params.name.length > 0 ? params.name : null;
   const requestedNumber = params.number || null;
+  const isLiveAcousticMode = params.mode === 'live_acoustic' || !params.scenarioId;
 
   // Score reconciliation: a caller with a known reputation never scores lower
   // than that reputation, no matter how innocent the transcript sounds.
   const reputation = lookupReputation(requestedNumber);
 
-  /**
-   * Pick the conversation. An explicit scenario always wins; otherwise the
-   * script is chosen from the number so a caller never says something that
-   * contradicts their reputation (a safe caller cannot read a scam script).
-   */
   const scenario = params.scenarioId
     ? getScenario(params.scenarioId)
     : (getScenarioForNumber(requestedNumber) ??
@@ -97,9 +117,16 @@ export default function LiveCallScreen() {
   const direction: CallDirection =
     params.direction === 'outgoing' ? 'outgoing' : 'incoming';
   const displayName = callerName ?? reputation?.name ?? callerNumber;
+  const channelType: CallChannelType =
+    params.channel === 'voip_whatsapp'
+      ? 'VOIP_WHATSAPP'
+      : params.channel === 'voip_telegram'
+        ? 'VOIP_TELEGRAM'
+        : 'NATIVE';
 
   const [elapsed, setElapsed] = useState<number>(0);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [events, setEvents] = useState<TranscriptEvent[]>([]);
   const [flags, setFlags] = useState<DetectedFlag[]>([]);
   const [riskScore, setRiskScore] = useState<number>(0);
   const [banner, setBanner] = useState<DetectedFlag | null>(null);
@@ -108,11 +135,23 @@ export default function LiveCallScreen() {
   const [ended, setEnded] = useState<boolean>(false);
   const [whyOpen, setWhyOpen] = useState<boolean>(false);
 
+  // Phase 0: Shielding, Speaker Nudge & Telemetry State
+  const [isShieldActive, setIsShieldActive] = useState<boolean>(true);
+  const [isAudioFaint, setIsAudioFaint] = useState<boolean>(false);
+  const [audioLevel, setAudioLevel] = useState<number>(0);
+  const [showTelemetryHud, setShowTelemetryHud] = useState<boolean>(false);
+  const [currentThreatLevel, setCurrentThreatLevel] = useState<SLMThreatLevel>('SAFE');
+  const [slmResult, setSlmResult] = useState<SLMIntentResult | null>(null);
+  const [hasEverFlaggedSuspicious, setHasEverFlaggedSuspicious] = useState<boolean>(false);
+  const [lastDoubleTap, setLastDoubleTap] = useState<number>(0);
+
   const scrollRef = useRef<ScrollView | null>(null);
   const categoriesRef = useRef<Set<FlagCategory>>(new Set());
   const bannerQueue = useRef<DetectedFlag[]>([]);
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bannerShownAt = useRef<number>(0);
+  const providerRef = useRef<TranscriptProvider | null>(null);
+  const nudgeAnim = useRef(new Animated.Value(0)).current;
 
   /* ---------------------------------------------------------------- timer */
   useEffect(() => {
@@ -120,6 +159,15 @@ export default function LiveCallScreen() {
     const id = setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => clearInterval(id);
   }, [ended]);
+
+  /* ------------------------------------------------ Speaker Nudge Animation */
+  useEffect(() => {
+    Animated.timing(nudgeAnim, {
+      toValue: isAudioFaint ? 1 : 0,
+      duration: 350,
+      useNativeDriver: true,
+    }).start();
+  }, [isAudioFaint, nudgeAnim]);
 
   /* --------------------------------------------------------- banner queue */
   const showNextBanner = useCallback(() => {
@@ -143,7 +191,6 @@ export default function LiveCallScreen() {
   );
 
   const dismissBanner = useCallback(() => {
-    // Honour the minimum on-screen time even if the user taps immediately.
     const shownFor = Date.now() - bannerShownAt.current;
     if (shownFor < BANNER_MIN_MS) return;
     if (bannerTimer.current) clearTimeout(bannerTimer.current);
@@ -151,24 +198,69 @@ export default function LiveCallScreen() {
     showNextBanner();
   }, [showNextBanner]);
 
-  /* ------------------------------------------------- transcript streaming */
+  /* ------------------------------------------------- Adaptive Cost Gating */
+  const adaptiveState = useMemo(() => {
+    return computeAdaptiveMonitoringState({
+      elapsedMs: elapsed * 1000,
+      channelType,
+      threatLevel: currentThreatLevel,
+      hasEverFlaggedSuspicious,
+    });
+  }, [elapsed, channelType, currentThreatLevel, hasEverFlaggedSuspicious]);
+
+  // Sync adaptive pause to audio provider
   useEffect(() => {
-    if (ended) return;
+    if (providerRef.current?.setStreamingPaused) {
+      providerRef.current.setStreamingPaused(!adaptiveState.isSttStreamingActive || !isShieldActive);
+    }
+  }, [adaptiveState.isSttStreamingActive, isShieldActive]);
 
-    let index = 0;
-    const spoken: string[] = [];
+  /* ------------------------------------------- Transcript Streaming Setup */
+  useEffect(() => {
+    if (ended || !isShieldActive) {
+      providerRef.current?.stop();
+      return;
+    }
 
-    const emit = () => {
-      const text = scenario.lines[index];
-      if (text === undefined) return;
+    let provider: TranscriptProvider;
 
-      // Run the detection engine against this line, giving it the earlier
-      // lines so cross-line rules (impersonation) can fire correctly.
-      const detected = detectRedFlags(text, [...spoken]);
-      spoken.push(text);
-      index += 1;
+    if (isLiveAcousticMode && Platform.OS !== 'android') {
+      // Live Acoustic Audio Loop with AEC & Noise Suppression
+      provider = new LiveAcousticTranscriptProvider();
+    } else {
+      // Local scripted / fallback provider
+      provider = new LocalDemoTranscriptProvider({
+        lines: scenario.lines,
+        language: scenario.language,
+        speaker: 'caller',
+        firstDelayMs: 1000,
+        intervalMs: LINE_INTERVAL_MS,
+      });
+    }
 
-      setLines((prev) => [...prev, { text, flagged: detected.length > 0 }]);
+    provider.onAudioFaintChange = (faint) => {
+      setIsAudioFaint(faint);
+      if (faint && Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      }
+    };
+
+    provider.onAudioLevel = (lvl) => setAudioLevel(lvl);
+
+    providerRef.current = provider;
+
+    provider.start(async (event: TranscriptEvent) => {
+      setEvents((prev) => {
+        const nextEvents = [...prev, event];
+        return nextEvents;
+      });
+
+      // 1. Run deterministic regex & keyword red-flag evaluation
+      const spokenLines = lines.map((l) => l.text);
+      const detected = detectRedFlags(event.text, spokenLines);
+
+      const hasFlag = detected.length > 0;
+      setLines((prev) => [...prev, { text: event.text, flagged: hasFlag }]);
 
       const fresh = detected.filter(
         (flag) => !categoriesRef.current.has(flag.category),
@@ -176,42 +268,39 @@ export default function LiveCallScreen() {
       if (fresh.length > 0) {
         fresh.forEach((flag) => categoriesRef.current.add(flag.category));
         setFlags((prev) => [...prev, ...fresh]);
-        setRiskScore(
-          scoreFromCategories(Array.from(categoriesRef.current)),
-        );
+        setRiskScore(scoreFromCategories(Array.from(categoriesRef.current)));
         fresh.forEach(enqueueBanner);
+        setHasEverFlaggedSuspicious(true);
         if (Platform.OS !== 'web') {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
         }
       }
-    };
 
-    // First line lands shortly after the call connects, then one every 2.5s.
-    const first = setTimeout(emit, 1200);
-    const interval = setInterval(() => {
-      if (index >= scenario.lines.length) {
-        clearInterval(interval);
-        return;
+      // 2. Run multi-vector SLM Intent Analysis with Fail-Safe JSON guarantee
+      try {
+        const slmVerdict = await analyzeSLMIntent(
+          [...events, event],
+          currentThreatLevel,
+          event.t_chunk_sent,
+        );
+        setSlmResult(slmVerdict);
+        setCurrentThreatLevel(slmVerdict.threat_level);
+
+        if (slmVerdict.threat_level !== 'SAFE') {
+          setHasEverFlaggedSuspicious(true);
+        }
+      } catch (err) {
+        console.warn('[LiveCallScreen] SLM analysis deferred to fail-safe:', err);
       }
-      emit();
-    }, LINE_INTERVAL_MS);
+    });
 
     return () => {
-      clearTimeout(first);
-      clearInterval(interval);
+      provider.stop();
+      providerRef.current = null;
     };
-  }, [scenario, ended, enqueueBanner]);
+  }, [ended, isShieldActive, isLiveAcousticMode, scenario, enqueueBanner]);
 
-  useEffect(
-    () => () => {
-      if (bannerTimer.current) clearTimeout(bannerTimer.current);
-    },
-    [],
-  );
-
-  /* ---------------------------------------------------------- assessment */
-  // The live verdict comes from the same reconciliation the caller report
-  // uses, so the score on this screen is the score the user sees afterwards.
+  /* ---------------------------------------------------------- Assessment */
   const assessment = useMemo(
     () =>
       assessCall({
@@ -224,15 +313,16 @@ export default function LiveCallScreen() {
     [callerNumber, callerName, riskScore, flags],
   );
 
-  /* ------------------------------------------------------------- end call */
+  /* ------------------------------------------------------------- End Call */
   const endCall = useCallback(async () => {
     if (ended) return;
     setEnded(true);
+    providerRef.current?.stop();
+
     if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
     }
 
-    // Persist the reconciled score so Recents and the caller report agree.
     const finalScore = assessment.score ?? riskScore;
 
     const record: CallRecord = {
@@ -250,20 +340,50 @@ export default function LiveCallScreen() {
     };
 
     await addCall(record);
+
+    // Persist full latency and monitoring mode telemetry to backend
+    logThreatTelemetry({
+      callId: record.id,
+      threatLevel: currentThreatLevel,
+      tacticDetected: flags.map((f) => f.label).join(', ') || slmResult?.tactics_detected.join(', ') || 'NONE',
+      confidenceScore: slmResult?.confidence_score ?? (finalScore >= 50 ? 0.95 : 0.85),
+      languageCode: events[0]?.language || 'hi-IN',
+      sttLatencyMs: slmResult?.latency_ms?.stt_latency_ms,
+      slmInferenceMs: slmResult?.latency_ms?.slm_inference_ms,
+      totalE2eLatencyMs: slmResult?.latency_ms?.total_e2e_latency_ms,
+      monitoringMode: adaptiveState.mode,
+      detectionWindow: adaptiveState.detectionWindow,
+    }).catch((e) => console.warn('Telemetry persistence error:', e));
+
     router.replace(`/call/${record.id}`);
   }, [
     addCall,
-    assessment,
+    assessment.score,
     callerName,
     callerNumber,
+    currentThreatLevel,
     direction,
     elapsed,
     ended,
+    events,
     flags,
     lines,
     riskScore,
     router,
+    slmResult,
+    adaptiveState,
   ]);
+
+  const handleRiskCardDoubleTap = () => {
+    const now = Date.now();
+    if (now - lastDoubleTap < 350) {
+      setShowTelemetryHud((prev) => !prev);
+      if (Platform.OS !== 'web') {
+        Haptics.selectionAsync().catch(() => {});
+      }
+    }
+    setLastDoubleTap(now);
+  };
 
   const topInset = Platform.OS === 'web' ? WEB_TOP_INSET : insets.top;
   const bottomInset =
@@ -276,13 +396,84 @@ export default function LiveCallScreen() {
   const reason = riskReason(assessment);
   const evidence = assessment.signals.slice(0, 3);
 
+  const e2eLatency = slmResult?.latency_ms?.total_e2e_latency_ms ?? 0;
+  const latencyTone =
+    e2eLatency <= 750 ? colors.success : e2eLatency <= 1000 ? colors.warning : colors.destructive;
+
   return (
     <View
       style={[
         styles.screen,
-        { backgroundColor: colors.background, paddingTop: topInset + 12 },
+        { backgroundColor: colors.background, paddingTop: topInset + 10 },
       ]}
     >
+      {/* ------------------------------------------------ Header / Shield Status */}
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => setIsShieldActive((prev) => !prev)}
+          testID="manual-shield-toggle"
+          style={({ pressed }) => [
+            styles.shieldPill,
+            {
+              backgroundColor: isShieldActive ? 'rgba(16,185,129,0.14)' : colors.elevated,
+              borderColor: isShieldActive ? colors.success : colors.border,
+            },
+            pressed && styles.pressed,
+          ]}
+        >
+          {isShieldActive ? (
+            <ShieldCheck size={14} color={colors.success} />
+          ) : (
+            <Shield size={14} color={colors.mutedForeground} />
+          )}
+          <Text
+            style={[
+              styles.shieldPillText,
+              { color: isShieldActive ? colors.success : colors.mutedForeground },
+            ]}
+          >
+            {isShieldActive ? 'Live Shield Active' : 'Shield Paused'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setShowTelemetryHud((prev) => !prev)}
+          testID="hud-toggle"
+          style={[styles.hudPill, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <Zap size={12} color={colors.warning} />
+          <Text style={[styles.hudPillText, { color: colors.foreground }]}>
+            {e2eLatency > 0 ? `${e2eLatency}ms` : 'HUD'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* --------------------------------------------- Speaker Nudge Banner */}
+      <Animated.View
+        style={[
+          styles.nudgeBanner,
+          {
+            opacity: nudgeAnim,
+            transform: [
+              {
+                translateY: nudgeAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-16, 0],
+                }),
+              },
+            ],
+          },
+        ]}
+        pointerEvents={isAudioFaint ? 'auto' : 'none'}
+      >
+        <View style={styles.nudgeContent}>
+          <Volume2 size={18} color="#F59E0B" />
+          <Text style={styles.nudgeText}>
+            🔊 Switch to Speakerphone for Real-Time AI Call Shielding
+          </Text>
+        </View>
+      </Animated.View>
+
       {/* ------------------------------------------------------ caller card */}
       <View style={styles.callerBlock}>
         <View
@@ -297,7 +488,7 @@ export default function LiveCallScreen() {
         >
           <Avatar
             label={displayName}
-            size={risky ? 72 : 92}
+            size={risky ? 64 : 80}
             color={danger ? '#7F1D1D' : undefined}
           />
         </View>
@@ -310,21 +501,86 @@ export default function LiveCallScreen() {
         </Text>
         <Text style={[styles.callerMeta, { color: colors.mutedForeground }]}>
           {callerName ? `${callerNumber} · ` : ''}
-          {direction === 'outgoing' ? 'Outgoing' : 'Incoming'}
+          {direction === 'outgoing' ? 'Outgoing' : 'Incoming'} · {adaptiveState.statusLabel}
         </Text>
         <Text style={[styles.timer, { color: colors.foreground }]}>
           {formatDuration(elapsed)}
         </Text>
       </View>
 
-      {/* --------------------------------------------------- Sanket block */}
-      <View style={styles.meterWrap}>
+      {/* --------------------------------------------------- Sanket Meter */}
+      <Pressable onPress={handleRiskCardDoubleTap} style={styles.meterWrap}>
         <RiskScoreCard
           score={displayScore}
           classification={classification}
           caption={reason}
           size={risky ? 'large' : 'compact'}
         />
+
+        {/* -------------------------------- Telemetry & Latency Debug HUD */}
+        {showTelemetryHud ? (
+          <View
+            style={[
+              styles.hudContainer,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.hudHead}>
+              <Text style={[styles.hudTitle, { color: colors.mutedForeground }]}>
+                REAL-TIME TELEMETRY & LATENCY HUD
+              </Text>
+              <View style={[styles.statusPip, { backgroundColor: latencyTone }]} />
+            </View>
+
+            <View style={styles.hudGrid}>
+              <View style={styles.hudCell}>
+                <Text style={[styles.hudMetricLabel, { color: colors.mutedForeground }]}>
+                  Total E2E
+                </Text>
+                <Text style={[styles.hudMetricVal, { color: latencyTone }]}>
+                  {e2eLatency > 0 ? `${e2eLatency} ms` : '—'}
+                </Text>
+              </View>
+
+              <View style={styles.hudCell}>
+                <Text style={[styles.hudMetricLabel, { color: colors.mutedForeground }]}>
+                  Sarvam STT
+                </Text>
+                <Text style={[styles.hudMetricVal, { color: colors.foreground }]}>
+                  {slmResult?.latency_ms?.stt_latency_ms
+                    ? `${slmResult.latency_ms.stt_latency_ms} ms`
+                    : '—'}
+                </Text>
+              </View>
+
+              <View style={styles.hudCell}>
+                <Text style={[styles.hudMetricLabel, { color: colors.mutedForeground }]}>
+                  SLM Inference
+                </Text>
+                <Text style={[styles.hudMetricVal, { color: colors.foreground }]}>
+                  {slmResult?.latency_ms?.slm_inference_ms
+                    ? `${slmResult.latency_ms.slm_inference_ms} ms`
+                    : '—'}
+                </Text>
+              </View>
+
+              <View style={styles.hudCell}>
+                <Text style={[styles.hudMetricLabel, { color: colors.mutedForeground }]}>
+                  Vectors
+                </Text>
+                <Text style={[styles.hudMetricVal, { color: colors.warning }]}>
+                  {slmResult?.corroborated_signals_count ?? 0}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.hudFooter}>
+              <Text style={[styles.hudFooterText, { color: colors.mutedForeground }]}>
+                Sampling: {adaptiveState.mode} ({adaptiveState.detectionWindow})
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         {evidence.length > 0 ? (
           <View style={styles.whyBlock}>
@@ -403,7 +659,7 @@ export default function LiveCallScreen() {
             ) : null}
           </View>
         ) : null}
-      </View>
+      </Pressable>
 
       {/* ------------------------------------------------------- flag banner */}
       {banner ? (
@@ -424,11 +680,24 @@ export default function LiveCallScreen() {
         ]}
       >
         <View style={styles.transcriptHeader}>
-          <View style={[styles.liveDot, { backgroundColor: colors.success }]} />
+          <View
+            style={[
+              styles.liveDot,
+              {
+                backgroundColor: isShieldActive && adaptiveState.isSttStreamingActive
+                  ? colors.success
+                  : colors.mutedForeground,
+              },
+            ]}
+          />
           <Text
             style={[styles.transcriptTitle, { color: colors.mutedForeground }]}
           >
-            LIVE TRANSCRIPT
+            {isShieldActive
+              ? adaptiveState.isSttStreamingActive
+                ? 'LIVE ACOUSTIC SHIELDING'
+                : 'DOWNSHIFTED SAMPLING (PAUSED)'
+              : 'SHIELD PAUSED'}
           </Text>
         </View>
 
@@ -444,7 +713,7 @@ export default function LiveCallScreen() {
             <Text
               style={[styles.listening, { color: colors.mutedForeground }]}
             >
-              Listening…
+              {isShieldActive ? 'Listening to conversation…' : 'Press "Start Shield" to monitor call'}
             </Text>
           ) : (
             lines.map((line, index) => (
@@ -527,10 +796,6 @@ export default function LiveCallScreen() {
   );
 }
 
-/**
- * One-line reason shown inside the risk card, assembled from the evidence the
- * assessment already carries — never free text about signals it does not have.
- */
 function riskReason(assessment: RiskAssessment): string {
   const { classification, signals } = assessment;
 
@@ -553,34 +818,135 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
   },
-  callerBlock: {
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  shieldPill: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  shieldPillText: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+  },
+  hudPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  hudPillText: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  nudgeBanner: {
+    backgroundColor: '#78350F',
+    borderColor: '#F59E0B',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  nudgeContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  nudgeText: {
+    flex: 1,
+    color: '#FEF3C7',
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  callerBlock: {
+    alignItems: 'center',
+    gap: 4,
   },
   avatarRing: {
-    padding: 6,
+    padding: 4,
     borderRadius: 999,
     borderWidth: 2,
-    marginBottom: 10,
+    marginBottom: 6,
   },
   callerName: {
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 24,
+    fontSize: 22,
     letterSpacing: -0.4,
   },
   callerMeta: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 13,
+    fontSize: 12,
   },
   timer: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 17,
-    marginTop: 4,
+    fontSize: 16,
+    marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
   meterWrap: {
-    marginTop: 16,
+    marginTop: 12,
     gap: 8,
+  },
+  hudContainer: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+  },
+  hudHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  hudTitle: {
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+  },
+  statusPip: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  hudGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  hudCell: {
+    gap: 2,
+  },
+  hudMetricLabel: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 10.5,
+  },
+  hudMetricVal: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  hudFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+    paddingTop: 6,
+  },
+  hudFooterText: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 11,
   },
   whyBlock: {
     gap: 8,
@@ -591,18 +957,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
   whyText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 12.5,
+    fontSize: 12,
   },
   evidence: {
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 13,
-    paddingVertical: 11,
+    paddingVertical: 10,
     gap: 8,
   },
   evidenceRow: {
@@ -618,20 +984,20 @@ const styles = StyleSheet.create({
   evidenceLabel: {
     flex: 1,
     fontFamily: 'Inter_500Medium',
-    fontSize: 12.5,
+    fontSize: 12,
   },
   evidenceWeight: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 11.5,
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   bannerWrap: {
-    marginTop: 12,
+    marginTop: 8,
   },
   transcript: {
     flex: 1,
-    minHeight: 96,
-    marginTop: 12,
+    minHeight: 90,
+    marginTop: 10,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
@@ -640,7 +1006,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 14,
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: 4,
   },
   liveDot: {
@@ -650,21 +1016,21 @@ const styles = StyleSheet.create({
   },
   transcriptTitle: {
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 10.5,
-    letterSpacing: 1.3,
+    fontSize: 10,
+    letterSpacing: 1.1,
   },
   transcriptBody: {
-    padding: 14,
+    padding: 12,
     gap: 8,
   },
   listening: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 13.5,
+    fontSize: 13,
     fontStyle: 'italic',
   },
   bubble: {
-    paddingHorizontal: 13,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     alignSelf: 'flex-start',
@@ -672,27 +1038,27 @@ const styles = StyleSheet.create({
   },
   bubbleText: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13.5,
+    lineHeight: 19,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 22,
-    paddingTop: 18,
+    paddingTop: 14,
   },
   controlButton: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
   },
   endButton: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },

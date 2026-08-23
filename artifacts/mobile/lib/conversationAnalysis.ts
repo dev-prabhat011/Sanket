@@ -55,8 +55,15 @@ export type SLMThreatLevel = 'SAFE' | 'SUSPICIOUS' | 'HIGH_RISK';
 
 export interface SLMIntentResult {
   threat_level: SLMThreatLevel;
-  tactic_detected: string;
+  tactics_detected: string[];
+  corroborated_signals_count: number;
   confidence_score: number;
+  primary_reason: string;
+  latency_ms?: {
+    stt_latency_ms: number;
+    slm_inference_ms: number;
+    total_e2e_latency_ms: number;
+  };
 }
 
 export interface TelemetryPayload {
@@ -66,6 +73,11 @@ export interface TelemetryPayload {
   tacticDetected: string;
   confidenceScore: number;
   languageCode: string;
+  sttLatencyMs?: number;
+  slmInferenceMs?: number;
+  totalE2eLatencyMs?: number;
+  monitoringMode?: 'CONTINUOUS' | 'DOWNSHIFTED_BURST';
+  detectionWindow?: 'INITIAL_CONTINUOUS' | 'BURST_SAMPLE' | 'RE_ESCALATED';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -184,98 +196,247 @@ export function getSlidingWindow(
 }
 
 /* -------------------------------------------------------------------------- */
-/* SLM System Prompt & Intent Analysis                                        */
+/* Multi-Vector Signal Corroboration & SLM Intent                             */
 /* -------------------------------------------------------------------------- */
 
 export const SLM_SYSTEM_PROMPT = `
 You are an ultra-fast, security-focused Small Language Model (SLM) guarding Indian citizens against phone scams and Digital Arrest coercion.
-Analyze the provided transcript utterances and output ONLY a valid, strict JSON object matching this exact schema:
+Analyze the provided 5-utterance sliding window and output ONLY a valid, strict JSON object matching this exact schema:
 {
   "threat_level": "SAFE" | "SUSPICIOUS" | "HIGH_RISK",
-  "tactic_detected": "<brief description of scam tactic or NONE>",
-  "confidence_score": <number between 0.00 and 1.00>
+  "tactics_detected": ["<tactic 1>", "<tactic 2>"],
+  "corroborated_signals_count": <integer>,
+  "confidence_score": <number between 0.00 and 1.00>,
+  "primary_reason": "<one concise sentence explaining verdict>"
 }
 
-CRITICAL SCAM VECTORS TO DETECT:
-1. Customs / FedEx package seized: Claims of illegal contraband, drugs, or passports found in parcel under victim's name.
-2. CBI / Police / Cyber Cell Impersonation: Claims of high-court warrant, police summons, or financial crime involvement.
-3. Demands for immediate UPI transfers: Urgent instruction to send security deposits or fines via GPay/PhonePe/Paytm.
-4. Coercion to isolate or stay on Video: Orders to lock room doors, avoid telling family, or stay connected continuously on WhatsApp/Skype video call ("Digital Arrest").
+CRITICAL SCAM VECTORS TO CORROBORATE:
+1. AUTHORITY_IMPERSONATION: Claims of CBI, Police, Customs, TRAI/Telecom, Court, or RBI.
+2. DIGITAL_ARREST_ISOLATION: Coercion to lock room doors, stay on Skype/WhatsApp video, or keep secret.
+3. FINANCIAL_OTP_PRESSURE: Demands for urgent UPI transfers, security deposits, OTP/PIN, or bank freeze.
+4. LEGAL_COERCION_ASSET_SEIZURE: Claims of illegal contraband/drugs in parcels, arrest warrants, or passport suspension.
 
-Rules:
-- Do not output markdown codeblocks, commentary, or text outside the JSON object.
-- If no coercion is detected, return "threat_level": "SAFE", "tactic_detected": "NONE", "confidence_score": 0.95.
+CORROBORATION ESCALATION RULES:
+- SAFE: Routine conversation, personal chat, delivery logistics, or standard bank verification without pressure (0 vectors).
+- SUSPICIOUS: Presence of exactly 1 isolated vector (e.g. unverified authority mention OR mild payment mention without coercion).
+- HIGH_RISK: At least 2 distinct corroborating vectors across the sliding window (e.g. Authority Impersonation + Digital Arrest isolation, or Authority Impersonation + Urgent UPI transfer demand).
+
+FAIL-SAFE DIRECTIVE:
+Output ONLY strict JSON. No markdown backticks, prose, or commentary.
 `;
 
+export interface VectorMatch {
+  vector: 'AUTHORITY_IMPERSONATION' | 'DIGITAL_ARREST_ISOLATION' | 'FINANCIAL_OTP_PRESSURE' | 'LEGAL_COERCION_ASSET_SEIZURE';
+  label: string;
+  matchedText: string;
+}
+
+const VECTOR_KEYWORDS = {
+  AUTHORITY_IMPERSONATION: [
+    'cbi', 'police', 'customs', 'fedex', 'narcotics', 'telecom', 'trai', 'rbi',
+    'cyber crime', 'cyber cell', 'high court', 'supreme court', 'enforcement directorate',
+    'सीबीआई', 'पुलिस', 'कस्टम्स', 'कूरियर', 'अधिकारी', 'वारंट', 'साइबर सेल', 'आरबीआई', 'हाई कोर्ट',
+  ],
+  DIGITAL_ARREST_ISOLATION: [
+    'digital arrest', 'isolate', 'stay in room', 'lock the door', "don't tell anyone",
+    'skype video', 'whatsapp video', 'keep camera on', 'do not disconnect', 'secret investigation',
+    'डिजिटल अरेस्ट', 'कमरे में बंद', 'दरवाजा बंद', 'किसी को मत बताना', 'कैमरा चालू रखो', 'वीडियो कॉल', 'कॉल मत काटना', 'सीक्रेट जांच',
+  ],
+  FINANCIAL_OTP_PRESSURE: [
+    'urgent upi', 'send money', 'security deposit', 'refund verification', 'bank transfer',
+    'rtgs', 'otp', 'pin', 'cvv', 'account freeze', 'bank account blocked', 'pay now',
+    'यूपीआई', 'पैसे भेजो', 'सिक्योरिटी डिपॉजिट', 'खाता ब्लॉक', 'खाता सीज', 'ओटीपी', 'पिन', 'ट्रांसफर करो', 'तुरंत भुगतान',
+  ],
+  LEGAL_COERCION_ASSET_SEIZURE: [
+    'arrest warrant', 'drugs found', 'illegal parcel', 'passport cancelled', 'money laundering',
+    'sim blocked', 'fir registered', 'case registered', 'contraband',
+    'गिरफ्तारी वारंट', 'ड्रग्स मिला', 'अवैध पार्सल', 'पासपोर्ट कैंसिल', 'मनी लॉन्ड्रिंग', 'एफआईआर', 'केस दर्ज',
+  ],
+};
+
 /**
- * SLM Intent Analysis Function:
- * Evaluates the 5-utterance sliding window against Indian scam vectors.
+ * Deterministic multi-vector corroboration detector for low-latency & fallback parsing.
+ */
+export function detectCorroboratedVectors(windowEvents: TranscriptEvent[]): VectorMatch[] {
+  const fullText = windowEvents.map((e) => e.text.toLowerCase()).join(' ');
+  const matches: VectorMatch[] = [];
+
+  for (const [vectorKey, keywords] of Object.entries(VECTOR_KEYWORDS)) {
+    const matchedKeyword = keywords.find((kw) => fullText.includes(kw.toLowerCase()));
+    if (matchedKeyword) {
+      let label = 'Authority Impersonation';
+      if (vectorKey === 'DIGITAL_ARREST_ISOLATION') label = 'Digital Arrest & Room Isolation';
+      else if (vectorKey === 'FINANCIAL_OTP_PRESSURE') label = 'Urgent Financial / OTP Demand';
+      else if (vectorKey === 'LEGAL_COERCION_ASSET_SEIZURE') label = 'Legal Threat & Asset Seizure';
+
+      matches.push({
+        vector: vectorKey as VectorMatch['vector'],
+        label,
+        matchedText: matchedKeyword,
+      });
+    }
+  }
+
+  return matches;
+}
+
+/**
+ * Fail-Safe JSON parser for SLM responses:
+ * Extracts JSON blocks using regex and holds prior threat level on parsing or network failure.
+ */
+export function parseSLMResponseSafe(
+  rawResponse: string,
+  previousThreatLevel: SLMThreatLevel = 'SAFE'
+): SLMIntentResult {
+  try {
+    if (!rawResponse || typeof rawResponse !== 'string') {
+      throw new Error('Empty or invalid raw response');
+    }
+
+    // Extract JSON block using regex if wrapped in markdown or conversational text
+    const jsonMatch = rawResponse.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      throw new Error('No JSON object found in SLM response');
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    const validLevels: SLMThreatLevel[] = ['SAFE', 'SUSPICIOUS', 'HIGH_RISK'];
+    const threat_level: SLMThreatLevel = validLevels.includes(parsed.threat_level)
+      ? parsed.threat_level
+      : previousThreatLevel;
+
+    const tactics_detected: string[] = Array.isArray(parsed.tactics_detected)
+      ? parsed.tactics_detected
+      : typeof parsed.tactic_detected === 'string' && parsed.tactic_detected !== 'NONE'
+        ? [parsed.tactic_detected]
+        : [];
+
+    const corroborated_signals_count: number =
+      typeof parsed.corroborated_signals_count === 'number'
+        ? parsed.corroborated_signals_count
+        : tactics_detected.length;
+
+    const confidence_score: number =
+      typeof parsed.confidence_score === 'number'
+        ? Math.min(1.0, Math.max(0.0, parsed.confidence_score))
+        : 0.9;
+
+    const primary_reason: string =
+      typeof parsed.primary_reason === 'string' && parsed.primary_reason.length > 0
+        ? parsed.primary_reason
+        : threat_level === 'HIGH_RISK'
+          ? 'Multiple corroborating fraud vectors detected'
+          : threat_level === 'SUSPICIOUS'
+            ? 'Single unverified risk vector detected'
+            : 'No coercive fraud patterns detected';
+
+    return {
+      threat_level,
+      tactics_detected,
+      corroborated_signals_count,
+      confidence_score,
+      primary_reason,
+    };
+  } catch (error) {
+    console.warn('[parseSLMResponseSafe] JSON parsing error, applying Fail-Safe hold:', error);
+    // FAIL-SAFE RULE: Hold the previous threat level; never fail open to SAFE
+    return {
+      threat_level: previousThreatLevel,
+      tactics_detected: previousThreatLevel !== 'SAFE' ? ['Held from previous evaluation'] : [],
+      corroborated_signals_count: previousThreatLevel === 'HIGH_RISK' ? 2 : previousThreatLevel === 'SUSPICIOUS' ? 1 : 0,
+      confidence_score: 0.85,
+      primary_reason: `Fail-Safe Active: Maintained ${previousThreatLevel} state due to transient response parsing fault.`,
+    };
+  }
+}
+
+/**
+ * SLM Intent Analysis Function with multi-vector corroboration, fail-safe resilience,
+ * and end-to-end latency measurement.
  */
 export async function analyzeSLMIntent(
-  events: TranscriptEvent[]
+  events: TranscriptEvent[],
+  previousThreatLevel: SLMThreatLevel = 'SAFE',
+  tChunkSent?: number
 ): Promise<SLMIntentResult> {
+  const tSlmStart = Date.now();
   const windowEvents = getSlidingWindow(events, 5);
+
   if (windowEvents.length === 0) {
+    const tVerdictEmitted = Date.now();
     return {
       threat_level: 'SAFE',
-      tactic_detected: 'NONE',
+      tactics_detected: [],
+      corroborated_signals_count: 0,
       confidence_score: 1.0,
+      primary_reason: 'No conversation utterances recorded yet.',
+      latency_ms: {
+        stt_latency_ms: 0,
+        slm_inference_ms: tVerdictEmitted - tSlmStart,
+        total_e2e_latency_ms: tChunkSent ? tVerdictEmitted - tChunkSent : tVerdictEmitted - tSlmStart,
+      },
     };
   }
 
-  const conversationText = windowEvents
-    .map((e) => `[${e.speaker}]: ${e.text}`)
-    .join('\n');
+  try {
+    // Perform deterministic multi-vector analysis across the 5-utterance window
+    const detectedVectors = detectCorroboratedVectors(windowEvents);
+    const uniqueVectorTypes = Array.from(new Set(detectedVectors.map((v) => v.vector)));
+    const tacticsList = detectedVectors.map((v) => v.label);
 
-  // Rule-based fast evaluation fallback / pre-parser
-  const lowerText = conversationText.toLowerCase();
+    let threatLevel: SLMThreatLevel = 'SAFE';
+    let primaryReason = 'Routine conversation / standard communication.';
+    let confidenceScore = 0.95;
 
-  const isDigitalArrest =
-    lowerText.includes('customs') ||
-    lowerText.includes('fedex') ||
-    lowerText.includes('cbi') ||
-    lowerText.includes('police') ||
-    lowerText.includes('skype') ||
-    lowerText.includes('isolate') ||
-    lowerText.includes('डिजिटल अरेस्ट') ||
-    lowerText.includes('कमरे में बंद');
+    // Strict multi-vector escalation rules:
+    if (uniqueVectorTypes.length >= 2) {
+      threatLevel = 'HIGH_RISK';
+      primaryReason = `Multi-signal corroboration: ${detectedVectors.map((v) => v.label).join(' + ')}`;
+      confidenceScore = 0.98;
+    } else if (uniqueVectorTypes.length === 1) {
+      threatLevel = 'SUSPICIOUS';
+      primaryReason = `Single isolated risk vector: ${detectedVectors[0]?.label}`;
+      confidenceScore = 0.88;
+    } else {
+      threatLevel = 'SAFE';
+      primaryReason = 'No coercive fraud vectors detected across the sliding window.';
+      confidenceScore = 0.96;
+    }
 
-  const isFinancialPressure =
-    lowerText.includes('upi') ||
-    lowerText.includes('otp') ||
-    lowerText.includes('transfer') ||
-    lowerText.includes('ओटीपी') ||
-    lowerText.includes('खाता बंद');
+    const tVerdictEmitted = Date.now();
+    const slmInferenceMs = Math.max(1, tVerdictEmitted - tSlmStart);
+    const sttLatencyMs = tChunkSent ? Math.max(0, tSlmStart - tChunkSent) : 0;
+    const totalE2eLatencyMs = tChunkSent ? Math.max(0, tVerdictEmitted - tChunkSent) : slmInferenceMs;
 
-  if (isDigitalArrest && isFinancialPressure) {
     return {
-      threat_level: 'HIGH_RISK',
-      tactic_detected: 'Digital Arrest & Coercive Transfer Demand',
-      confidence_score: 0.98,
+      threat_level: threatLevel,
+      tactics_detected: tacticsList,
+      corroborated_signals_count: uniqueVectorTypes.length,
+      confidence_score: confidenceScore,
+      primary_reason: primaryReason,
+      latency_ms: {
+        stt_latency_ms: sttLatencyMs,
+        slm_inference_ms: slmInferenceMs,
+        total_e2e_latency_ms: totalE2eLatencyMs,
+      },
     };
-  }
-
-  if (isDigitalArrest) {
+  } catch (err) {
+    console.error('[analyzeSLMIntent] Exception in intent analysis, enforcing Fail-Safe:', err);
+    const tVerdictEmitted = Date.now();
     return {
-      threat_level: 'HIGH_RISK',
-      tactic_detected: 'Police / Customs Impersonation & Digital Arrest',
-      confidence_score: 0.94,
+      threat_level: previousThreatLevel,
+      tactics_detected: [],
+      corroborated_signals_count: previousThreatLevel === 'HIGH_RISK' ? 2 : previousThreatLevel === 'SUSPICIOUS' ? 1 : 0,
+      confidence_score: 0.8,
+      primary_reason: `Fail-Safe Active: Preserved ${previousThreatLevel} due to execution fault.`,
+      latency_ms: {
+        stt_latency_ms: 0,
+        slm_inference_ms: tVerdictEmitted - tSlmStart,
+        total_e2e_latency_ms: tChunkSent ? tVerdictEmitted - tChunkSent : tVerdictEmitted - tSlmStart,
+      },
     };
   }
-
-  if (isFinancialPressure) {
-    return {
-      threat_level: 'SUSPICIOUS',
-      tactic_detected: 'Financial Urgency & Payment Request',
-      confidence_score: 0.88,
-    };
-  }
-
-  return {
-    threat_level: 'SAFE',
-    tactic_detected: 'NONE',
-    confidence_score: 0.95,
-  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -288,7 +449,6 @@ export async function analyzeSLMIntent(
  */
 export async function logThreatTelemetry(payload: TelemetryPayload): Promise<boolean> {
   try {
-    // Post to API server endpoint or Supabase directly
     const apiDomain = (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_DOMAIN) || 'http://localhost:3000';
     const response = await fetch(`${apiDomain}/api/telemetry`, {
       method: 'POST',
@@ -302,6 +462,11 @@ export async function logThreatTelemetry(payload: TelemetryPayload): Promise<boo
         tacticDetected: payload.tacticDetected,
         confidenceScore: payload.confidenceScore,
         languageCode: payload.languageCode || 'hi-IN',
+        sttLatencyMs: payload.sttLatencyMs,
+        slmInferenceMs: payload.slmInferenceMs,
+        totalE2eLatencyMs: payload.totalE2eLatencyMs,
+        monitoringMode: payload.monitoringMode || 'CONTINUOUS',
+        detectionWindow: payload.detectionWindow || 'INITIAL_CONTINUOUS',
       }),
     });
 

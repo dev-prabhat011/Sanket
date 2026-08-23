@@ -6,7 +6,19 @@ const router = express.Router();
 
 router.post("/telemetry", async (req: any, res: any) => {
   try {
-    const { callId, userId, threatLevel, tacticDetected, confidenceScore, languageCode } = req.body || {};
+    const {
+      callId,
+      userId,
+      threatLevel,
+      tacticDetected,
+      confidenceScore,
+      languageCode,
+      sttLatencyMs,
+      slmInferenceMs,
+      totalE2eLatencyMs,
+      monitoringMode,
+      detectionWindow,
+    } = req.body || {};
 
     if (!callId || !threatLevel) {
       return res.status(400).json({ error: "Missing required fields: callId, threatLevel" });
@@ -20,8 +32,13 @@ router.post("/telemetry", async (req: any, res: any) => {
         tacticDetected: tacticDetected || "NONE",
         confidenceScore: Number(confidenceScore) || 0.0,
         languageCode: languageCode || "hi-IN",
+        sttLatencyMs: sttLatencyMs !== undefined ? Number(sttLatencyMs) : null,
+        slmInferenceMs: slmInferenceMs !== undefined ? Number(slmInferenceMs) : null,
+        totalE2eLatencyMs: totalE2eLatencyMs !== undefined ? Number(totalE2eLatencyMs) : null,
+        monitoringMode: monitoringMode || "CONTINUOUS",
+        detectionWindow: detectionWindow || "INITIAL_CONTINUOUS",
       });
-      logger.info({ callId, threatLevel }, "Logged threat telemetry to database");
+      logger.info({ callId, threatLevel, totalE2eLatencyMs, monitoringMode }, "Logged threat telemetry to database");
     } else {
       logger.info({ body: req.body }, "Telemetry received (Database connection offline)");
     }

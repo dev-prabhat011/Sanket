@@ -25,6 +25,7 @@ wss.on("connection", (clientWs, req) => {
   let sarvamWs: WebSocket | null = null;
   const audioBufferQueue: Buffer[] = [];
   let isSarvamReady = false;
+  let latestChunkSentTimestamp = 0;
 
   if (SARVAM_API_KEY) {
     try {
@@ -68,14 +69,21 @@ wss.on("connection", (clientWs, req) => {
           const languageCode = payload.language_code || payload.detected_language || payload.results?.[0]?.language_code || "hi-IN";
 
           if (text && clientWs.readyState === WebSocket.OPEN) {
+            const now = Date.now();
+            const chunkSent = latestChunkSentTimestamp || now;
+            const sttLatencyMs = Math.max(0, now - chunkSent);
+
             clientWs.send(
               JSON.stringify({
                 type: "transcript",
                 text,
                 language_code: languageCode,
-                timestamp: Date.now(),
+                timestamp: now,
                 speaker: payload.speaker || "caller",
                 confidence: payload.confidence || 0.95,
+                t_chunk_sent: chunkSent,
+                t_stt_received: now,
+                stt_latency_ms: sttLatencyMs,
               })
             );
           }
@@ -111,6 +119,7 @@ wss.on("connection", (clientWs, req) => {
   // Handle incoming messages / audio chunks from mobile client
   clientWs.on("message", (message: Buffer | string, isBinary: boolean) => {
     if (isBinary || Buffer.isBuffer(message)) {
+      latestChunkSentTimestamp = Date.now();
       const audioChunk = Buffer.isBuffer(message)
         ? message
         : typeof message === "string"
@@ -129,6 +138,7 @@ wss.on("connection", (clientWs, req) => {
         if (json.type === "ping" && clientWs.readyState === WebSocket.OPEN) {
           clientWs.send(JSON.stringify({ type: "pong", timestamp: Date.now() }));
         } else if (json.type === "audio_base64" && json.data) {
+          latestChunkSentTimestamp = json.t_chunk_sent || Date.now();
           const audioChunk = Buffer.from(json.data, "base64");
           if (sarvamWs && isSarvamReady && sarvamWs.readyState === WebSocket.OPEN) {
             sarvamWs.send(audioChunk);

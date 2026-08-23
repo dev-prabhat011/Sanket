@@ -364,3 +364,142 @@ export function analyzeTranscript(lines: string[]): {
     flaggedLineIndexes,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Adaptive Monitoring State Machine & Cost Gating                            */
+/* -------------------------------------------------------------------------- */
+
+export const NATIVE_CALL_TIMEOUT_MS = 120000; // 120 seconds initial window for native calls
+export const VOIP_CALL_TIMEOUT_MS = 90000;   // 90 seconds initial window for VoIP overlay calls
+export const BURST_INTERVAL_MS = 120000;     // 2 minutes quiet period between downshifted bursts
+export const BURST_DURATION_MS = 30000;      // 30 seconds sampling window during burst
+
+export type MonitoringMode = 'CONTINUOUS' | 'DOWNSHIFTED_BURST';
+export type DetectionWindow = 'INITIAL_CONTINUOUS' | 'BURST_SAMPLE' | 'RE_ESCALATED';
+export type CallChannelType = 'NATIVE' | 'VOIP_WHATSAPP' | 'VOIP_TELEGRAM' | 'MANUAL';
+
+export interface AdaptiveMonitoringState {
+  mode: MonitoringMode;
+  detectionWindow: DetectionWindow;
+  isSttStreamingActive: boolean;
+  burstRemainingMs: number;
+  nextBurstInMs: number;
+  statusLabel: string;
+}
+
+export interface AdaptiveStateParams {
+  elapsedMs: number;
+  channelType?: CallChannelType;
+  threatLevel: 'SAFE' | 'SUSPICIOUS' | 'HIGH_RISK';
+  hasEverFlaggedSuspicious: boolean;
+}
+
+/**
+ * Computes the adaptive sampling state based on elapsed call duration, channel type,
+ * and historical/active threat level.
+ *
+ * Rules:
+ * 1. If any suspicious/high-risk vector was EVER detected, stay permanently in CONTINUOUS mode (RE_ESCALATED).
+ * 2. If call is within initial budget window (120s native, 90s voip), stay in CONTINUOUS mode (INITIAL_CONTINUOUS).
+ * 3. Once budget window expires with strictly SAFE history: downshift to 30s bursts every 2 minutes.
+ * 4. Context sliding window is NEVER cleared on state transitions.
+ */
+export function computeAdaptiveMonitoringState(params: AdaptiveStateParams): AdaptiveMonitoringState {
+  const {
+    elapsedMs,
+    channelType = 'NATIVE',
+    threatLevel,
+    hasEverFlaggedSuspicious,
+  } = params;
+
+  // Rule 1: Instant & permanent re-escalation if any threat vector is/was observed
+  if (hasEverFlaggedSuspicious || threatLevel !== 'SAFE') {
+    return {
+      mode: 'CONTINUOUS',
+      detectionWindow: 'RE_ESCALATED',
+      isSttStreamingActive: true,
+      burstRemainingMs: 0,
+      nextBurstInMs: 0,
+      statusLabel: 'Continuous Protection (Threat Flagged)',
+    };
+  }
+
+  const initialTimeoutMs =
+    channelType === 'VOIP_WHATSAPP' || channelType === 'VOIP_TELEGRAM'
+      ? VOIP_CALL_TIMEOUT_MS
+      : NATIVE_CALL_TIMEOUT_MS;
+
+  // Rule 2: Initial continuous verification window
+  if (elapsedMs < initialTimeoutMs) {
+    const remainingInitSec = Math.ceil((initialTimeoutMs - elapsedMs) / 1000);
+    return {
+      mode: 'CONTINUOUS',
+      detectionWindow: 'INITIAL_CONTINUOUS',
+      isSttStreamingActive: true,
+      burstRemainingMs: 0,
+      nextBurstInMs: 0,
+      statusLabel: `Continuous Verification (${remainingInitSec}s initial)`,
+    };
+  }
+
+  // Rule 3: Downshifted Burst Mode (Cycle: 30s Burst + 120s Quiet = 150s Total)
+  const timeInDownshift = elapsedMs - initialTimeoutMs;
+  const cycleLengthMs = BURST_DURATION_MS + BURST_INTERVAL_MS;
+  const phaseMs = timeInDownshift % cycleLengthMs;
+
+  if (phaseMs < BURST_DURATION_MS) {
+    // Inside active 30s burst sample
+    const burstRemainingMs = BURST_DURATION_MS - phaseMs;
+    return {
+      mode: 'DOWNSHIFTED_BURST',
+      detectionWindow: 'BURST_SAMPLE',
+      isSttStreamingActive: true,
+      burstRemainingMs,
+      nextBurstInMs: 0,
+      statusLabel: `Burst Sample Active (${Math.ceil(burstRemainingMs / 1000)}s left)`,
+    };
+  } else {
+    // Inside 120s quiet cost-gated period
+    const nextBurstInMs = cycleLengthMs - phaseMs;
+    return {
+      mode: 'DOWNSHIFTED_BURST',
+      detectionWindow: 'BURST_SAMPLE',
+      isSttStreamingActive: false,
+      burstRemainingMs: 0,
+      nextBurstInMs,
+      statusLabel: `Cost-Gated Safe (Next sample in ${Math.ceil(nextBurstInMs / 1000)}s)`,
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Call Trigger & Permissions Abstraction                                     */
+/* -------------------------------------------------------------------------- */
+
+export interface CallShieldPermissionStatus {
+  microphone: boolean;
+  overlay: boolean;
+  notifications: boolean;
+  canShield: boolean;
+}
+
+/**
+ * Placeholder / platform-safe permission checker for Android Call Shielding.
+ */
+export async function checkCallShieldPermissions(): Promise<CallShieldPermissionStatus> {
+  // In web/dev client, microphone is available via WebRTC / navigator.mediaDevices
+  if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
+    return {
+      microphone: true,
+      overlay: true,
+      notifications: true,
+      canShield: true,
+    };
+  }
+  return {
+    microphone: true,
+    overlay: true,
+    notifications: true,
+    canShield: true,
+  };
+}
