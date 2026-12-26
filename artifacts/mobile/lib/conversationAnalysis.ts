@@ -59,6 +59,9 @@ export interface SLMIntentResult {
   corroborated_signals_count: number;
   confidence_score: number;
   primary_reason: string;
+  model?: 'sarvam-prism' | 'heuristic-fallback';
+  vector_probabilities?: Record<string, number>;
+  threat_probabilities?: Record<SLMThreatLevel, number>;
   latency_ms?: {
     stt_latency_ms: number;
     slm_inference_ms: number;
@@ -351,9 +354,81 @@ export function parseSLMResponseSafe(
   }
 }
 
+const THREAT_RANK: Record<SLMThreatLevel, number> = {
+  SAFE: 0,
+  SUSPICIOUS: 1,
+  HIGH_RISK: 2,
+};
+
+function getApiDomain(): string {
+  return (
+    (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_DOMAIN) ||
+    'http://localhost:3000'
+  );
+}
+
+function evaluateDeterministicFallback(
+  windowEvents: TranscriptEvent[],
+  previousThreatLevel: SLMThreatLevel,
+  tSlmStart: number,
+  tChunkSent?: number,
+  reasonPrefix?: string
+): SLMIntentResult {
+  const detectedVectors = detectCorroboratedVectors(windowEvents);
+  const uniqueVectorTypes = Array.from(new Set(detectedVectors.map((v) => v.vector)));
+  const tacticsList = detectedVectors.map((v) => v.label);
+
+  let threatLevel: SLMThreatLevel = 'SAFE';
+  let primaryReason = 'Routine conversation / standard communication.';
+  let confidenceScore = 0.95;
+
+  if (uniqueVectorTypes.length >= 2) {
+    threatLevel = 'HIGH_RISK';
+    primaryReason = `Multi-signal corroboration: ${detectedVectors.map((v) => v.label).join(' + ')}`;
+    confidenceScore = 0.98;
+  } else if (uniqueVectorTypes.length === 1) {
+    threatLevel = 'SUSPICIOUS';
+    primaryReason = `Single isolated risk vector: ${detectedVectors[0]?.label}`;
+    confidenceScore = 0.88;
+  } else {
+    threatLevel = 'SAFE';
+    primaryReason = 'No coercive fraud vectors detected across the sliding window.';
+    confidenceScore = 0.9;
+  }
+
+  // FAIL-SAFE RULE: On fallback, never auto-downgrade below the previous threat level
+  if (THREAT_RANK[threatLevel] < THREAT_RANK[previousThreatLevel]) {
+    threatLevel = previousThreatLevel;
+    primaryReason = `Fail-Safe Active: Preserved ${previousThreatLevel} state while offline.`;
+    confidenceScore = 0.85;
+  } else if (reasonPrefix) {
+    primaryReason = `${reasonPrefix} ${primaryReason}`;
+  }
+
+  const tVerdictEmitted = Date.now();
+  const slmInferenceMs = Math.max(1, tVerdictEmitted - tSlmStart);
+  const sttLatencyMs = tChunkSent ? Math.max(0, tSlmStart - tChunkSent) : 0;
+  const totalE2eLatencyMs = tChunkSent ? Math.max(0, tVerdictEmitted - tChunkSent) : slmInferenceMs;
+
+  return {
+    threat_level: threatLevel,
+    tactics_detected: tacticsList,
+    corroborated_signals_count: uniqueVectorTypes.length,
+    confidence_score: confidenceScore,
+    primary_reason: primaryReason,
+    model: 'heuristic-fallback',
+    latency_ms: {
+      stt_latency_ms: sttLatencyMs,
+      slm_inference_ms: slmInferenceMs,
+      total_e2e_latency_ms: totalE2eLatencyMs,
+    },
+  };
+}
+
 /**
- * SLM Intent Analysis Function with multi-vector corroboration, fail-safe resilience,
- * and end-to-end latency measurement.
+ * Threat Analysis Function backed by Sarvam Prism (Decisions API) via api-server /api/analyze.
+ * Keeps SARVAM_API_KEY strictly server-side and preserves the Fail-Safe hold rule:
+ * if api-server or Sarvam Prism fails/times out, never auto-downgrades below previousThreatLevel.
  */
 export async function analyzeSLMIntent(
   events: TranscriptEvent[],
@@ -371,6 +446,7 @@ export async function analyzeSLMIntent(
       corroborated_signals_count: 0,
       confidence_score: 1.0,
       primary_reason: 'No conversation utterances recorded yet.',
+      model: 'sarvam-prism',
       latency_ms: {
         stt_latency_ms: 0,
         slm_inference_ms: tVerdictEmitted - tSlmStart,
@@ -379,42 +455,59 @@ export async function analyzeSLMIntent(
     };
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
   try {
-    // Perform deterministic multi-vector analysis across the 5-utterance window
-    const detectedVectors = detectCorroboratedVectors(windowEvents);
-    const uniqueVectorTypes = Array.from(new Set(detectedVectors.map((v) => v.vector)));
-    const tacticsList = detectedVectors.map((v) => v.label);
+    const response = await fetch(`${getApiDomain()}/api/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        events: windowEvents.map((e) => ({
+          text: e.text,
+          speaker: e.speaker,
+          language: e.language,
+        })),
+        previousThreatLevel,
+        tChunkSent,
+      }),
+    });
 
-    let threatLevel: SLMThreatLevel = 'SAFE';
-    let primaryReason = 'Routine conversation / standard communication.';
-    let confidenceScore = 0.95;
-
-    // Strict multi-vector escalation rules:
-    if (uniqueVectorTypes.length >= 2) {
-      threatLevel = 'HIGH_RISK';
-      primaryReason = `Multi-signal corroboration: ${detectedVectors.map((v) => v.label).join(' + ')}`;
-      confidenceScore = 0.98;
-    } else if (uniqueVectorTypes.length === 1) {
-      threatLevel = 'SUSPICIOUS';
-      primaryReason = `Single isolated risk vector: ${detectedVectors[0]?.label}`;
-      confidenceScore = 0.88;
-    } else {
-      threatLevel = 'SAFE';
-      primaryReason = 'No coercive fraud vectors detected across the sliding window.';
-      confidenceScore = 0.96;
+    if (!response.ok) {
+      throw new Error(`/api/analyze returned HTTP ${response.status}`);
     }
 
+    const data = (await response.json()) as Partial<SLMIntentResult>;
+    const validLevels: SLMThreatLevel[] = ['SAFE', 'SUSPICIOUS', 'HIGH_RISK'];
+    const threat_level: SLMThreatLevel =
+      data.threat_level && validLevels.includes(data.threat_level)
+        ? data.threat_level
+        : previousThreatLevel;
+
     const tVerdictEmitted = Date.now();
-    const slmInferenceMs = Math.max(1, tVerdictEmitted - tSlmStart);
-    const sttLatencyMs = tChunkSent ? Math.max(0, tSlmStart - tChunkSent) : 0;
-    const totalE2eLatencyMs = tChunkSent ? Math.max(0, tVerdictEmitted - tChunkSent) : slmInferenceMs;
+    const slmInferenceMs = data.latency_ms?.slm_inference_ms ?? Math.max(1, tVerdictEmitted - tSlmStart);
+    const sttLatencyMs = data.latency_ms?.stt_latency_ms ?? (tChunkSent ? Math.max(0, tSlmStart - tChunkSent) : 0);
+    const totalE2eLatencyMs =
+      data.latency_ms?.total_e2e_latency_ms ??
+      (tChunkSent ? Math.max(0, tVerdictEmitted - tChunkSent) : slmInferenceMs);
 
     return {
-      threat_level: threatLevel,
-      tactics_detected: tacticsList,
-      corroborated_signals_count: uniqueVectorTypes.length,
-      confidence_score: confidenceScore,
-      primary_reason: primaryReason,
+      threat_level,
+      tactics_detected: Array.isArray(data.tactics_detected) ? data.tactics_detected : [],
+      corroborated_signals_count:
+        typeof data.corroborated_signals_count === 'number' ? data.corroborated_signals_count : 0,
+      confidence_score:
+        typeof data.confidence_score === 'number' ? Math.min(1.0, Math.max(0.0, data.confidence_score)) : 0.9,
+      primary_reason:
+        typeof data.primary_reason === 'string' && data.primary_reason.length > 0
+          ? data.primary_reason
+          : 'Evaluated by Sarvam Prism.',
+      model: 'sarvam-prism',
+      vector_probabilities: data.vector_probabilities,
+      threat_probabilities: data.threat_probabilities,
       latency_ms: {
         stt_latency_ms: sttLatencyMs,
         slm_inference_ms: slmInferenceMs,
@@ -422,20 +515,93 @@ export async function analyzeSLMIntent(
       },
     };
   } catch (err) {
-    console.error('[analyzeSLMIntent] Exception in intent analysis, enforcing Fail-Safe:', err);
-    const tVerdictEmitted = Date.now();
-    return {
-      threat_level: previousThreatLevel,
-      tactics_detected: [],
-      corroborated_signals_count: previousThreatLevel === 'HIGH_RISK' ? 2 : previousThreatLevel === 'SUSPICIOUS' ? 1 : 0,
-      confidence_score: 0.8,
-      primary_reason: `Fail-Safe Active: Preserved ${previousThreatLevel} due to execution fault.`,
-      latency_ms: {
-        stt_latency_ms: 0,
-        slm_inference_ms: tVerdictEmitted - tSlmStart,
-        total_e2e_latency_ms: tChunkSent ? tVerdictEmitted - tChunkSent : tVerdictEmitted - tSlmStart,
-      },
-    };
+    console.warn('[analyzeSLMIntent] Sarvam Prism unavailable, applying Fail-Safe fallback:', err);
+    return evaluateDeterministicFallback(
+      windowEvents,
+      previousThreatLevel,
+      tSlmStart,
+      tChunkSent,
+      '(Offline fallback)'
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Server-Side Sarvam Helpers (Translate, Bulbul TTS, 105B Post-Call Summary) */
+/* -------------------------------------------------------------------------- */
+
+export async function translateWarningText(
+  text: string,
+  targetLanguageCode: string,
+  sourceLanguageCode = 'auto'
+): Promise<{ translated_text: string; model: string } | null> {
+  try {
+    const response = await fetch(`${getApiDomain()}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, targetLanguageCode, sourceLanguageCode }),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as { translated_text: string; model: string };
+  } catch (error) {
+    console.warn('[translateWarningText] deferred:', error);
+    return null;
+  }
+}
+
+export async function fetchAlertAudio(
+  text: string,
+  languageCode: string,
+  options?: { translate?: boolean; sourceLanguageCode?: string; speaker?: string }
+): Promise<{ audio_base64: string; spoken_text: string; model: string } | null> {
+  try {
+    const response = await fetch(`${getApiDomain()}/api/alert-audio`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        languageCode,
+        translate: options?.translate ?? true,
+        sourceLanguageCode: options?.sourceLanguageCode ?? 'en-IN',
+        speaker: options?.speaker,
+      }),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as { audio_base64: string; spoken_text: string; model: string };
+  } catch (error) {
+    console.warn('[fetchAlertAudio] deferred:', error);
+    return null;
+  }
+}
+
+export async function fetchPostCallSummary(
+  events: TranscriptEvent[],
+  threatLevel: SLMThreatLevel,
+  tactics: string[],
+  languageCode = 'en-IN'
+): Promise<{ summary: string; model: string } | null> {
+  try {
+    const response = await fetch(`${getApiDomain()}/api/call-summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        events: events.map((e) => ({
+          text: e.text,
+          speaker: e.speaker,
+          language: e.language,
+        })),
+        threatLevel,
+        tactics,
+        languageCode,
+      }),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as { summary: string; model: string };
+  } catch (error) {
+    console.warn('[fetchPostCallSummary] deferred:', error);
+    return null;
   }
 }
 
@@ -449,8 +615,7 @@ export async function analyzeSLMIntent(
  */
 export async function logThreatTelemetry(payload: TelemetryPayload): Promise<boolean> {
   try {
-    const apiDomain = (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_DOMAIN) || 'http://localhost:3000';
-    const response = await fetch(`${apiDomain}/api/telemetry`, {
+    const response = await fetch(`${getApiDomain()}/api/telemetry`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

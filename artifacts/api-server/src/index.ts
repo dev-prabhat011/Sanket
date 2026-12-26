@@ -16,7 +16,22 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/api/stt" });
 
 const SARVAM_WS_URL = "wss://api.sarvam.ai/speech-to-text-realtime/ws";
-const SARVAM_API_KEY = process.env.SARVAM_API_KEY || process.env.SARVAM_SUBSCRIPTION_KEY || "";
+
+function buildSarvamWsUrl(): string {
+  const params = new URLSearchParams({
+    model: "saaras:v4",
+    language_code: "auto", // Auto-detect across 22 Indian languages + English
+    mode: "codemix", // Preserve Hinglish / Tanglish code-switched speech
+    encoding: "linear16",
+    sample_rate: "16000",
+    endpointing: "vad",
+  });
+  return `${SARVAM_WS_URL}?${params.toString()}`;
+}
+
+function getSarvamApiKey(): string {
+  return process.env.SARVAM_API_KEY || process.env.SARVAM_SUBSCRIPTION_KEY || "";
+}
 
 wss.on("connection", (clientWs, req) => {
   const clientIp = req.socket.remoteAddress;
@@ -27,28 +42,18 @@ wss.on("connection", (clientWs, req) => {
   let isSarvamReady = false;
   let latestChunkSentTimestamp = 0;
 
-  if (SARVAM_API_KEY) {
+  const sarvamApiKey = getSarvamApiKey();
+  if (sarvamApiKey) {
     try {
-      sarvamWs = new WebSocket(SARVAM_WS_URL, {
+      sarvamWs = new WebSocket(buildSarvamWsUrl(), {
         headers: {
-          "Api-Subscription-Key": SARVAM_API_KEY,
+          "Api-Subscription-Key": sarvamApiKey,
         },
       });
 
       sarvamWs.on("open", () => {
-        logger.info("Connected to Sarvam AI Realtime STT WebSocket");
+        logger.info({ model: "saaras:v4" }, "Connected to Sarvam AI Realtime STT WebSocket");
         isSarvamReady = true;
-
-        // Send initial session configuration
-        const sessionConfig = {
-          config: {
-            model: "saaras:v3-realtime",
-            language_code: "unknown", // Auto-detect for 22 Indian languages & Hinglish
-            input_audio_codec: "pcm_s16le",
-            sample_rate: 16000,
-          },
-        };
-        sarvamWs?.send(JSON.stringify(sessionConfig));
 
         // Flush buffered audio chunks
         while (audioBufferQueue.length > 0) {
@@ -62,11 +67,27 @@ wss.on("connection", (clientWs, req) => {
       sarvamWs.on("message", (data: Buffer | string) => {
         try {
           const payload = JSON.parse(data.toString());
-          logger.debug({ payload }, "Received message from Sarvam AI STT");
+          const eventType = payload.type || payload.event || "";
+          logger.debug({ eventType, payload }, "Received message from Sarvam AI STT");
 
-          // Extract transcription details
+          if (eventType === "error") {
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(
+                JSON.stringify({
+                  type: "error",
+                  message: payload.message || "STT Engine Error",
+                  details: payload.code || payload.error,
+                })
+              );
+            }
+            return;
+          }
+
+          // Extract transcription details across saaras:v4 realtime events
           const text = payload.transcript || payload.text || payload.results?.[0]?.transcript || "";
-          const languageCode = payload.language_code || payload.detected_language || payload.results?.[0]?.language_code || "hi-IN";
+          const languageCode =
+            payload.language_code || payload.detected_language || payload.results?.[0]?.language_code || "hi-IN";
+          const isFinal = eventType !== "transcript.partial";
 
           if (text && clientWs.readyState === WebSocket.OPEN) {
             const now = Date.now();
@@ -76,6 +97,8 @@ wss.on("connection", (clientWs, req) => {
             clientWs.send(
               JSON.stringify({
                 type: "transcript",
+                event: eventType || (isFinal ? "transcript.final" : "transcript.partial"),
+                is_final: isFinal,
                 text,
                 language_code: languageCode,
                 timestamp: now,
@@ -155,6 +178,11 @@ wss.on("connection", (clientWs, req) => {
   clientWs.on("close", () => {
     logger.info("Mobile client disconnected from STT WebSocket pipeline");
     if (sarvamWs && sarvamWs.readyState === WebSocket.OPEN) {
+      try {
+        sarvamWs.send(JSON.stringify({ event: "end" }));
+      } catch {
+        // Ignore send errors while closing
+      }
       sarvamWs.close();
     }
     sarvamWs = null;

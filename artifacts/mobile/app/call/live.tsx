@@ -13,6 +13,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  Vibration,
   View,
 } from 'react-native';
 import { useColors } from '@/hooks/useColors';
@@ -61,6 +62,7 @@ import {
 } from '@/lib/detectionEngine';
 import {
   analyzeSLMIntent,
+  fetchAlertAudio,
   logThreatTelemetry,
   type SLMIntentResult,
   type SLMThreatLevel,
@@ -144,6 +146,7 @@ export default function LiveCallScreen() {
   const [slmResult, setSlmResult] = useState<SLMIntentResult | null>(null);
   const [hasEverFlaggedSuspicious, setHasEverFlaggedSuspicious] = useState<boolean>(false);
   const [lastDoubleTap, setLastDoubleTap] = useState<number>(0);
+  const [voiceAlertText, setVoiceAlertText] = useState<string | null>(null);
 
   const scrollRef = useRef<ScrollView | null>(null);
   const categoriesRef = useRef<Set<FlagCategory>>(new Set());
@@ -152,6 +155,11 @@ export default function LiveCallScreen() {
   const bannerShownAt = useRef<number>(0);
   const providerRef = useRef<TranscriptProvider | null>(null);
   const nudgeAnim = useRef(new Animated.Value(0)).current;
+  const eventsRef = useRef<TranscriptEvent[]>([]);
+  const linesRef = useRef<TranscriptLine[]>([]);
+  const threatLevelRef = useRef<SLMThreatLevel>('SAFE');
+  const voiceAlertFiredRef = useRef<boolean>(false);
+  const alertAudioRef = useRef<{ pause: () => void } | null>(null);
 
   /* ---------------------------------------------------------------- timer */
   useEffect(() => {
@@ -215,6 +223,37 @@ export default function LiveCallScreen() {
     }
   }, [adaptiveState.isSttStreamingActive, isShieldActive]);
 
+  const triggerHighRiskVoiceAlert = useCallback(async (language?: string) => {
+    if (voiceAlertFiredRef.current) return;
+    voiceAlertFiredRef.current = true;
+
+    const languageCode =
+      language === 'ta' ? 'ta-IN' : language === 'en' ? 'en-IN' : 'hi-IN';
+    const warningSentence =
+      'Warning: real police or CBI never ask for UPI transfer or digital arrest over a call. Do not pay or share an OTP. Hang up now.';
+
+    const alert = await fetchAlertAudio(warningSentence, languageCode, {
+      translate: languageCode !== 'en-IN',
+      sourceLanguageCode: 'en-IN',
+    });
+    if (!alert) return;
+
+    setVoiceAlertText(alert.spoken_text);
+
+    if (Platform.OS === 'web' && typeof globalThis !== 'undefined') {
+      try {
+        const AudioCtor = (globalThis as any).Audio;
+        if (typeof AudioCtor === 'function') {
+          const audio = new AudioCtor(`data:audio/wav;base64,${alert.audio_base64}`);
+          alertAudioRef.current = audio;
+          await audio.play();
+        }
+      } catch (err) {
+        console.warn('[LiveCallScreen] Web audio alert playback deferred:', err);
+      }
+    }
+  }, []);
+
   /* ------------------------------------------- Transcript Streaming Setup */
   useEffect(() => {
     if (ended || !isShieldActive) {
@@ -250,17 +289,18 @@ export default function LiveCallScreen() {
     providerRef.current = provider;
 
     provider.start(async (event: TranscriptEvent) => {
-      setEvents((prev) => {
-        const nextEvents = [...prev, event];
-        return nextEvents;
-      });
+      const nextEvents = [...eventsRef.current, event];
+      eventsRef.current = nextEvents;
+      setEvents(nextEvents);
 
       // 1. Run deterministic regex & keyword red-flag evaluation
-      const spokenLines = lines.map((l) => l.text);
+      const spokenLines = linesRef.current.map((l) => l.text);
       const detected = detectRedFlags(event.text, spokenLines);
 
       const hasFlag = detected.length > 0;
-      setLines((prev) => [...prev, { text: event.text, flagged: hasFlag }]);
+      const nextLines = [...linesRef.current, { text: event.text, flagged: hasFlag }];
+      linesRef.current = nextLines;
+      setLines(nextLines);
 
       const fresh = detected.filter(
         (flag) => !categoriesRef.current.has(flag.category),
@@ -276,18 +316,29 @@ export default function LiveCallScreen() {
         }
       }
 
-      // 2. Run multi-vector SLM Intent Analysis with Fail-Safe JSON guarantee
+      // 2. Run Sarvam Prism threat evaluation via api-server with Fail-Safe hold
       try {
         const slmVerdict = await analyzeSLMIntent(
-          [...events, event],
-          currentThreatLevel,
+          nextEvents,
+          threatLevelRef.current,
           event.t_chunk_sent,
         );
         setSlmResult(slmVerdict);
+        threatLevelRef.current = slmVerdict.threat_level;
         setCurrentThreatLevel(slmVerdict.threat_level);
 
         if (slmVerdict.threat_level !== 'SAFE') {
           setHasEverFlaggedSuspicious(true);
+        }
+
+        if (slmVerdict.threat_level === 'HIGH_RISK') {
+          if (Platform.OS !== 'web') {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+            if (Platform.OS === 'android') {
+              Vibration.vibrate([0, 400, 200, 400, 200, 600]);
+            }
+          }
+          void triggerHighRiskVoiceAlert(event.language);
         }
       } catch (err) {
         console.warn('[LiveCallScreen] SLM analysis deferred to fail-safe:', err);
@@ -297,8 +348,10 @@ export default function LiveCallScreen() {
     return () => {
       provider.stop();
       providerRef.current = null;
+      alertAudioRef.current?.pause();
+      alertAudioRef.current = null;
     };
-  }, [ended, isShieldActive, isLiveAcousticMode, scenario, enqueueBanner]);
+  }, [ended, isShieldActive, isLiveAcousticMode, scenario, enqueueBanner, triggerHighRiskVoiceAlert]);
 
   /* ---------------------------------------------------------- Assessment */
   const assessment = useMemo(
@@ -447,6 +500,22 @@ export default function LiveCallScreen() {
           </Text>
         </Pressable>
       </View>
+
+      {/* --------------------------------------------- Voice Alert Indicator */}
+      {voiceAlertText ? (
+        <View
+          testID="bulbul-voice-alert"
+          style={[
+            styles.voiceAlertBanner,
+            { backgroundColor: colors.destructiveSoft, borderColor: colors.destructive },
+          ]}
+        >
+          <Volume2 size={15} color={colors.destructive} />
+          <Text numberOfLines={2} style={[styles.voiceAlertText, { color: colors.foreground }]}>
+            {voiceAlertText}
+          </Text>
+        </View>
+      ) : null}
 
       {/* --------------------------------------------- Speaker Nudge Banner */}
       <Animated.View
@@ -1061,6 +1130,23 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  voiceAlertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  voiceAlertText: {
+    flex: 1,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12,
+    lineHeight: 16,
   },
   pressed: {
     opacity: 0.7,
