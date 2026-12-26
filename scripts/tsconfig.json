@@ -2,8 +2,9 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src",
-    "types": ["node"]
+    "lib": ["es2022", "dom"],
+    "types": ["node"],
+    "skipLibCheck": true
   },
   "include": ["src"]
 }

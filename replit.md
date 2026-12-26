@@ -1,64 +1,46 @@
-# Sanket
+# Sanket (Call-Shield)
 
-A mobile phone-dialer app with a built-in, on-device fraud call detection layer — Recents, Contacts, and Keypad tabs plus a live in-call screen that streams a transcript, scores fraud risk 0-100 in real time, and raises actionable red-flag alerts.
+A privacy-first mobile dialer app with a real-time, on-device fraud call detection and audio intelligence layer — Recents, Contacts, and Keypad tabs plus a live in-call screen that streams real-time transcripts via Sarvam AI, scores fraud risk via SLM sliding window analysis, triggers tiered haptic alerts, and logs latency telemetry.
 
 ## Run & Operate
 
-- The mobile app runs via the `artifacts/mobile: expo` workflow (Expo dev server, Expo Go compatible)
-- `pnpm --filter @workspace/mobile run typecheck` — typecheck the mobile app
-- `pnpm run typecheck` — full typecheck across all packages
-- No environment variables or secrets are required
+- **Mobile App**: `pnpm --filter @workspace/mobile dev` (Expo dev server, Expo Go & Dev Client compatible)
+- **API Server**: `pnpm --filter @workspace/api-server dev` (Node.js WebSocket proxy to Sarvam AI & telemetry receiver)
+- **Typecheck**: `pnpm run typecheck` (or `pnpm --filter @workspace/mobile run typecheck`)
+- **Database**: `pnpm --filter @workspace/db build` (Drizzle ORM schema with Supabase RLS)
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- Mobile: Expo (managed workflow) + Expo Router, React Native
-- Persistence: `@react-native-async-storage/async-storage` (on-device only)
-- Styling: React Native `StyleSheet` with semantic tokens, Inter typeface
+- **Monorepo**: pnpm workspaces, Node.js 20+, TypeScript 5.9
+- **Mobile**: React Native (Expo Router managed workflow), `lucide-react-native`, `react-native-svg`
+- **Speech-to-Text**: Sarvam AI Realtime WebSocket API (`saaras:v4`, `mode=codemix`, `language_code=auto`) via `artifacts/api-server`
+- **Threat Intelligence**: Sarvam Prism Decisions API (`sarvam-prism` via `/api/analyze`) over a 5-utterance sliding window (`conversationAnalysis.ts`), with offline fail-safe fallback and dual-layer caller reputation
+- **Voice Alerts, Translation & Reports**: Bulbul v4 Flash (`/api/alert-audio`), Mayura / Sarvam-Translate (`/api/translate`), and Sarvam 105B Conversations (`/api/call-summary`)
+- **Multilingual**: `react-i18next` supporting English, Hindi, and Tamil
+- **Haptics**: `expo-haptics` with escalating Android vibration patterns
+- **Telemetry & DB**: Drizzle ORM PostgreSQL schema for Supabase (`callThreatTelemetryTable`)
+- **Local Storage**: `@react-native-async-storage/async-storage` for private on-device call history
 
-## Where things live
+## Key Modules
 
-- `artifacts/mobile/lib/detectionEngine.ts` — source of truth for transcript fraud rules, weights, and scoring
-- `artifacts/mobile/lib/callerReputation.ts` — source of truth for caller reputation: demo caller records, number normalisation, score reconciliation, classification thresholds, report categories, explanation assembly
-- `artifacts/mobile/lib/scenarios.ts` — hardcoded demo transcripts and streaming interval
-- `artifacts/mobile/lib/callStorage.ts` — AsyncStorage read/write, seed history, `CallRecord` shape
-- `artifacts/mobile/context/CallHistoryContext.tsx` — shared call-log state
-- `artifacts/mobile/context/ReportsContext.tsx` — reports the user filed this session (in-memory only)
-- `artifacts/mobile/components/RiskScoreCard.tsx` — the only place a risk score is rendered
-- `artifacts/mobile/components/ReportSheet.tsx` — "Report this number" bottom sheet
-- `artifacts/mobile/app/(tabs)/` — Recents, Contacts, Keypad
-- `artifacts/mobile/app/call/live.tsx` — full-screen in-call experience
-- `artifacts/mobile/app/call/[id].tsx` — caller report (identity, risk, evidence, community, explanation, actions, metadata, transcript)
-- `artifacts/mobile/constants/colors.ts` — dark theme tokens
+- `artifacts/mobile/lib/transcriptProvider.ts` — 16kHz PCM audio capture, RMS faint-audio detection (Speaker-Nudge), WebSocket client, adaptive burst sampling
+- `artifacts/mobile/lib/conversationAnalysis.ts` — SLM intent prompt, multi-vector corroboration, fail-safe JSON parser
+- `artifacts/mobile/lib/detectionEngine.ts` — transcript fraud heuristic rules, weights, and scoring
+- `artifacts/mobile/lib/callerReputation.ts` — caller reputation database, normalisation, reconciliation thresholds
+- `artifacts/mobile/lib/i18n.ts` — multilingual translations and live dialect switching
+- `artifacts/mobile/lib/scenarios.ts` — demo scripts & interactive scenario matrix
+- `artifacts/mobile/lib/callStorage.ts` — AsyncStorage persistence for call records
+- `artifacts/mobile/app/call/live.tsx` — live in-call screen with live threat meter, speaker nudge banner & telemetry readout
+- `artifacts/mobile/app/call/[id].tsx` — caller security report & risk breakdown
+- `artifacts/mobile/app/call/demo.tsx` — interactive multi-scenario simulator
+- `artifacts/api-server/src/lib/sarvam.ts` — server-side Sarvam client (Prism, Translate, Bulbul v4 Flash, 105B)
+- `artifacts/api-server/src/routes/sarvam.ts` — `/api/analyze`, `/api/translate`, `/api/alert-audio`, `/api/call-summary`
+- `artifacts/api-server/src/index.ts` — WebSocket proxy server to Sarvam AI and telemetry endpoint
+- `lib/db/src/schema/index.ts` — Drizzle ORM schema for Supabase telemetry
 
-## Architecture decisions
+## Core Architecture Highlights
 
-- **No backend by design.** Call history never leaves the device; this is the core privacy pitch, not a shortcut. The shared api-server and database are unused by the mobile app.
-- **The detection engine is stateless per line but call-aware.** `detectRedFlags(line, priorLines)` takes earlier lines so the "impersonation" rule can fire on the line that makes the actual money/info request, matching how scammers split the claim from the ask across sentences.
-- **Keyword matching uses explicit non-alphanumeric boundaries**, not naive `includes()`. Otherwise short keywords like "pin" match inside words such as "shipping".
-- **Classic `Tabs` on every platform** rather than iOS 26 NativeTabs — liquid glass cannot be tinted, and the dark dialer identity has to hold across the tab bar.
-- **Risk has two independent layers.** `detectionEngine.ts` scores what is *said*; `callerReputation.ts` scores *who is calling*, keyed by phone number. Both are offline and deterministic — the same number always yields the same score, evidence and explanation.
-- **One reconciliation rule, one place.** `assessCall()` in `callerReputation.ts` decides everything the user sees: displayed score = max(reputation score, transcript score), evidence = union of reputation signals and transcript flags, classification derived from the displayed score. Taking the maximum keeps a known-bad number pinned to its reputation score during and after a live call, and leaves transcript-only calls behaving exactly as before.
-- **The "AI-assisted explanation" is assembled, not generated.** `buildExplanation()` composes sentences strictly from fields on the assessment, so the copy can never assert a fact the structured evidence does not contain. No model, no network.
-- **An unrecognised number never gets an invented score.** With no reputation match and no screening, the caller report renders "Risk analysis unavailable" / "Unable to verify caller" rather than guessing.
-- **Reports are session-only.** There is no backend and no account, so a report lives in `ReportsContext` and resets on a cold start instead of pretending it synced anywhere.
-- **Transcript streaming is scripted.** iOS and Android do not allow third-party apps to tap live call audio (that needs a native `CallScreeningService` on Android), so lines are emitted on a timer.
-
-## Product
-
-- **Recents** — persisted call log, newest first, seeded with realistic history on first launch. Fraud-flagged calls carry a red shield badge.
-- **Contacts** — six mock contacts; the call button runs the clean "Normal Call" script to demonstrate no false positives.
-- **Keypad** — full dialer pad plus a scenario picker that places a screened call.
-- **Live call** — timer, streaming transcript, animated risk meter, and slide-in flag banners with concrete advice.
-- **Caller report** (call detail) — reads top-down as identity → risk level and score → why it's risky → evidence cards → community intelligence → Sanket explanation → Decline / Report / Call Anyway, with call metadata and the full transcript below. Calling is never blocked.
-- **Demo callers** — Rahul Sharma (SAFE, 8), Unknown Business (SUSPICIOUS, 54) and QuickLoan Services (LIKELY FRAUD, 91) are seeded into Recents on first launch.
-
-## Gotchas
-
-- Two different thresholds exist and they are not the same thing: `FRAUD_THRESHOLD` (50) drives the stored `flagged` boolean and the red badge in Recents, while `SUSPICIOUS_THRESHOLD` (25) / `LIKELY_FRAUD_THRESHOLD` (65) drive the SAFE / SUSPICIOUS / LIKELY FRAUD label. Changing rule weights can silently move a demo scenario across either line — re-check all scenarios after editing `detectionEngine.ts` or a reputation score.
-- Changing the seed set means bumping **both** `CALLS_KEY` and `SEED_KEY` in `callStorage.ts`. A device that seeded an older history would otherwise never see the new callers.
-- The reset button in the Recents header wipes AsyncStorage and re-seeds the demo history; useful between demo runs.
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- **Fail-Safe Principle (Never Fail Open)**: On model/network timeout or malformed JSON, the engine strictly maintains the prior threat level.
+- **Privacy-First In-Memory Processing**: Raw audio PCM buffers are ephemeral (TTL < 500ms). Call logs remain private on the user's device.
+- **Adaptive Cost Gating**: Continuous 120s/90s initial window downshifts to 30s burst samples every 2 minutes on safe calls, re-escalating instantly on suspicious vectors.
+- **Multi-Vector Corroboration**: High-risk escalation requires distinct corroborating signals across the 5-utterance window (e.g. Authority Impersonation + Urgency/Isolation).

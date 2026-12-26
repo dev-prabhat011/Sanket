@@ -1,113 +1,162 @@
-# Sanket — Project Overview
+# Sanket (Call-Shield) — Project Overview
 
-## What We're Building
+## 🛡️ What We're Building
 
-**Sanket** is a fraud-call-detection dialer app for Android, built with **Expo / React Native** inside a **pnpm monorepo**.
+**Sanket** (Call-Shield) is a privacy-first, ultra-low-latency threat detection dialer application and real-time audio intelligence pipeline built with **React Native (Expo)** inside a **pnpm monorepo**. It is engineered to protect citizens in India against **Digital Arrest**, law enforcement impersonation, and coercive voice-phishing (vishing) scams.
 
-Core concept: when the user receives or places a call, the app analyses the caller ID in real time and surfaces a risk rating (Safe / Suspicious / Likely Fraud) with supporting metadata (carrier, location, known-scam flags). The UI is a native-feeling dialer with:
-
-- **Recents tab** — call log with per-call risk badges
-- **Contacts tab** — address book with inline risk scores
-- **Keypad tab** — numeric dialer with live shield indicator
-- **Live call screen** — real-time fraud analysis overlay during a call
-- **Call detail screen** — full risk breakdown per call record
+When a call is active, Sanket captures ambient audio, streams it to an ultra-fast Speech-to-Text (STT) pipeline supporting Indian languages and code-switching, evaluates the conversation with a Small Language Model (SLM) across a 5-utterance sliding window, and raises immediate visual, multilingual, and tiered haptic warnings to break the victim's trance.
 
 ---
 
-## Problem Statement
+## 🌟 Key Capabilities & Technical Highlights
 
-The app runs on **Expo Go** on a physical Android device via Replit's cloud environment. Two compounding issues prevented the app from launching at all:
+### 1. ⚡ Real-Time STT WebSocket Pipeline (Sarvam AI)
+- Proxies 16kHz raw PCM audio chunks via a lightweight Node.js WebSocket proxy (`/api/stt`) to Sarvam AI's Realtime API (`saaras:v4`, `mode=codemix`, `language_code=auto`).
+- Automatic language detection across **22 Indian languages** and code-switched dialects (**Hinglish**, **Tanglish**).
+- Ultra-low round-trip latency (<200ms STT return).
 
-### Problem 1 — Font download fails in Expo Go on Android (HTTPS mismatch)
-`@expo/vector-icons` (specifically the **Feather** icon set) ships a `.ttf` font file that Expo downloads at runtime. On Expo Go for Android, asset requests are made over `http://`, but Replit's reverse proxy **only accepts `https://`**. This mismatch causes an immediate crash before the app renders anything.
+### 2. 🔊 Real Acoustic Audio Loop & Speaker-Nudge UX
+- Configured with native Acoustic Echo Cancellation (AEC) and Noise Suppression.
+- Computes in-memory Root-Mean-Square (RMS) amplitude on incoming PCM buffers (strict buffer hygiene: raw audio memory TTL < 500ms).
+- If audio volume remains below conversational threshold (indicating the device is held to the ear), triggers an animated **Speaker-Nudge Banner**: *"🔊 Switch to Speakerphone for Real-Time AI Call Shielding"*.
 
-### Problem 2 — `lucide-react-native` not resolved by Metro (pnpm symlink issue)
-After replacing Feather with `lucide-react-native` (SVG-based, no font download), Metro's bundler couldn't find the package. In a pnpm workspace, packages in a sub-package's `node_modules` are **symlinks** into the global pnpm store (`node_modules/.pnpm/…`). Metro's default config does not follow symlinks, so it reported `UnableToResolveError` even though the package was physically installed.
+### 3. 🧠 SLM Context Optimization & Multi-Vector Corroboration
+- Maintains an unbroken **5-utterance sliding window** with filler-word stripping (`removeFillerWords`).
+- Evaluates high-threat Indian scam patterns:
+  - *CBI / Police / ED / Customs Impersonation & Digital Arrest orders*
+  - *FedEx / Parcel Seizure & Narcotics Claims*
+  - *Urgent Electricity (TNEB) Disconnection Threats*
+  - *Urgent UPI Transfers, Fine Demands, and OTP Disclosures*
+- Evaluates the 5-utterance sliding window via `/api/analyze` powered by **Sarvam Prism** (`POST /v2/systemone`, calibrated probabilities, zero free-form text generation), with deterministic offline fallback and strict fail-safe hold.
+- Optional **Mayura / Sarvam-Translate** (`/api/translate`), **Bulbul v4 Flash** spoken warnings (`/api/alert-audio`), and **Sarvam 105B Conversations** post-call 1930 complaint summaries (`/api/call-summary`).
+- **Fail-Safe Principle (Never Fail Open):** On network timeouts, model drops, or JSON parse errors, the engine strictly **holds the previous threat level**; it never auto-downgrades to `SAFE`.
 
----
+### 4. ⏱️ Adaptive Sampling & Cost Gating
+- **Continuous Mode:** Active on call start (initial 120s for native unknown numbers, 90s for VoIP).
+- **Downshifted Burst Mode:** If initial window expires with threat level strictly `SAFE`, continuous streaming pauses and switches to 30-second STT evaluation bursts every 2 minutes.
+- **Re-Escalation:** If any suspicious vector fires during a burst, immediately returns to Continuous Mode for the rest of the call.
+- **Context Retention:** The sliding text window persists unbroken across mode transitions to catch delayed financial coercion.
 
-## Solution Applied
+### 5. 🌐 Dynamic Multilingual UI (`react-i18next`) & Tiered Haptics (`expo-haptics`)
+- Instant locale switching across **English (`en`)**, **Hindi (`hi`)**, and **Tamil (`ta`)** based on caller language.
+- Real-time warning banners dynamically switch language to match the scammer's spoken dialect.
+- **Tiered Haptic System:**
+  - `SUSPICIOUS`: Warning haptic pulse.
+  - `HIGH_RISK` / `LIKELY_FRAUD`: Aggressive error pulse paired with an escalating Android vibration pattern `[0, 400, 200, 400, 200, 600]`.
 
-### Fix 1 — Replace `@expo/vector-icons` with `lucide-react-native`
-
-`lucide-react-native` renders icons as **inline SVG paths** via `react-native-svg`. No font file is ever downloaded, so the HTTP/HTTPS mismatch is irrelevant.
-
-All Feather icon usage was replaced across **9 files**:
-
-| File | Feather icons replaced with |
-|---|---|
-| `app/_layout.tsx` | (font load removed entirely) |
-| `app/(tabs)/_layout.tsx` | `Clock`, `Users`, `Grid3X3` |
-| `app/(tabs)/index.tsx` | `PhoneOff`, `RotateCcw` |
-| `app/(tabs)/contacts.tsx` | `Phone` |
-| `app/(tabs)/keypad.tsx` | `Delete`, `Shield`, `PhoneCall` |
-| `app/call/live.tsx` | `Mic`, `MicOff`, `PhoneOff`, `Volume1`, `Volume2` |
-| `app/call/[id].tsx` | `AlertCircle`, `AlertOctagon`, `AlertTriangle`, `ArrowDownLeft`, `ArrowUpRight`, `CheckCircle`, `ChevronLeft`, `Clock`, `Watch` |
-| `components/ErrorFallback.tsx` | `AlertCircle`, `X` |
-| `components/FlagBanner.tsx` | `AlertTriangle`, `X` |
-| `components/CallRow.tsx` | `ArrowDownLeft`, `ArrowUpRight`, `ChevronRight`, `ShieldOff` |
-
-### Fix 2 — Update `metro.config.js` to resolve pnpm symlinks
-
-`artifacts/mobile/metro.config.js` was updated to:
-
-```js
-config.watchFolders = [workspaceRoot];          // watch the pnpm store root
-config.resolver.nodeModulesPaths = [
-  path.resolve(projectRoot, 'node_modules'),
-  path.resolve(workspaceRoot, 'node_modules'),  // include workspace root
-];
-config.resolver.unstable_enableSymlinks = true; // follow pnpm symlinks
-```
-
-This lets Metro traverse pnpm symlinks and find packages installed anywhere in the monorepo.
+### 6. 📊 Latency Benchmarking & Supabase Telemetry
+- Pipeline latency instrumentation tagging `t_chunk_sent`, `t_stt_received`, `t_slm_start`, and `t_verdict_emitted`.
+- Telemetry persisted to PostgreSQL/Supabase via Drizzle ORM (`callThreatTelemetryTable`) under Row Level Security (RLS) with zero storage of raw audio or transcript PII.
+- Real-time on-screen telemetry debug readout overlay in the live call screen.
 
 ---
 
-## Architecture
+## 🏗️ System Architecture
 
 ```mermaid
 graph TD
-    subgraph Monorepo ["pnpm Monorepo (workspace root)"]
-        ROOT[package.json + pnpm-workspace.yaml]
-        STORE[node_modules/.pnpm/ — global package store]
+    subgraph Mobile ["artifacts/mobile (Expo / React Native)"]
+        UI["Dialer UI (Recents, Contacts, Keypad)"]
+        LiveCall["Live Call Screen (live.tsx)"]
+        i18n["react-i18next (EN / HI / TA)"]
+        Haptics["expo-haptics & Android Vibration"]
+        SpeakerNudge["RMS Amplitude & Speaker-Nudge"]
+        STTProvider["transcriptProvider.ts (AEC & WebSocket)"]
+        SLM["conversationAnalysis.ts (SLM Sliding Window)"]
+        Reputation["callerReputation.ts & detectionEngine.ts"]
+        Storage["AsyncStorage (Local Call Log)"]
     end
 
-    subgraph Mobile ["artifacts/mobile — Expo App"]
-        METRO[Metro Bundler]
-        APP[Expo Go on Android device]
-        SCREENS["Screens: Recents · Contacts · Keypad · LiveCall · CallDetail"]
-        ICONS[lucide-react-native — SVG icons, no font download]
-        SVG[react-native-svg]
+    subgraph Backend ["artifacts/api-server (Node.js)"]
+        WSServer["WebSocket Proxy (/api/stt)"]
+        SarvamWS["Sarvam AI Realtime API (saaras:v4)"]
+        SarvamAPIs["Sarvam Prism / Mayura / Bulbul v4 Flash / 105B"]
+        TelemetryAPI["Telemetry Endpoint (/api/telemetry)"]
     end
 
-    subgraph API ["artifacts/api-server — Backend"]
-        SERVER[Fastify API Server]
-        RISK[Risk analysis endpoints]
+    subgraph Database ["lib/db (Drizzle ORM & Supabase)"]
+        Drizzle["Drizzle ORM Schema"]
+        SupabaseRLS["Supabase Database (RLS Enabled)"]
     end
 
-    STORE -->|symlink| ICONS
-    METRO -->|unstable_enableSymlinks| STORE
-    ICONS --> SVG
-    METRO --> APP
-    APP --> SCREENS
-    SCREENS -->|HTTP calls| SERVER
-    SERVER --> RISK
+    UI --> LiveCall
+    LiveCall --> SpeakerNudge
+    LiveCall --> i18n
+    LiveCall --> Haptics
+    LiveCall --> STTProvider
+    LiveCall --> Storage
+
+    STTProvider -->|16kHz PCM Chunks| WSServer
+    WSServer -->|Proxy wss://| SarvamWS
+    SarvamWS -->|Partial & Final Transcripts| WSServer
+    WSServer -->|Transcript Events + language_code| STTProvider
+
+    STTProvider --> SLM
+    SLM --> LiveCall
+    Reputation --> LiveCall
+
+    LiveCall -->|End-of-Call Latency Metrics| TelemetryAPI
+    TelemetryAPI --> Drizzle
+    Drizzle --> SupabaseRLS
 ```
 
 ---
 
-## What's Next
+## 📁 Monorepo Structure & Key Modules
 
-| Priority | Item | Notes |
+```
+Call-Shield/
+├── artifacts/
+│   ├── mobile/                           # React Native / Expo Mobile Application
+│   │   ├── app/
+│   │   │   ├── (tabs)/                   # Recents, Contacts, Keypad screens
+│   │   │   ├── call/
+│   │   │   │   ├── live.tsx              # Live in-call screen with threat meter & debug overlay
+│   │   │   │   ├── [id].tsx              # Caller security report & risk breakdown
+│   │   │   │   └── demo.tsx              # Interactive multi-scenario fraud simulator
+│   │   │   └── _layout.tsx               # Root navigation layout
+│   │   ├── components/                   # UI components (RiskScoreCard, CallRow, FlagBanner, etc.)
+│   │   ├── lib/
+│   │   │   ├── conversationAnalysis.ts   # SLM intent prompt, multi-signal corroboration & fail-safe JSON parser
+│   │   │   ├── transcriptProvider.ts     # Audio recording, RMS amplitude, STT WebSocket client & burst gating
+│   │   │   ├── detectionEngine.ts        # Stateless transcript heuristics, rules & weights
+│   │   │   ├── callerReputation.ts       # Caller reputation scoring, normalisation & reconciliation
+│   │   │   ├── i18n.ts                   # Multilingual i18n configuration (EN / HI / TA)
+│   │   │   ├── callStorage.ts            # On-device AsyncStorage persistence
+│   │   │   └── scenarios.ts              # Demo scripts & scenario matrix
+│   │   └── metro.config.js               # Metro bundler config with pnpm symlink resolution
+│   │
+│   └── api-server/                       # Node.js backend
+│       └── src/
+│           ├── index.ts                  # WebSocket proxy server to Sarvam AI (saaras:v4)
+│           ├── lib/sarvam.ts             # Server-side client (Prism, Translate, Bulbul TTS, 105B)
+│           └── routes/                   # /api/telemetry, /api/analyze, /api/translate, /api/alert-audio, /api/call-summary
+│
+├── lib/
+│   ├── db/                               # Drizzle ORM schema targeting Supabase with RLS
+│   │   └── src/schema/index.ts           # callThreatTelemetryTable definition
+│   ├── api-zod/                          # Shared Zod validation schemas
+│   └── api-client-react/                 # React Query client hooks
+│
+├── Plan A forward.md                     # Phase 0 architectural execution specifications
+├── README.md                             # Repository introduction & quick start guide
+└── package.json                          # Workspace root configuration
+```
+
+---
+
+## 🚦 Roadmap & Implementation Status
+
+| Milestone | Status | Details |
 |---|---|---|
-| 🔴 High | **Verify app launches on device** | Scan the new QR code in Expo Go after the Metro restart; confirm the Recents tab renders without crash |
-| 🔴 High | **Wire up real API calls** | Screens currently use mock data; connect to `artifacts/api-server` endpoints for call history and risk scores |
-| 🟡 Medium | **Implement risk-analysis backend** | The API server shell exists; build the actual fraud-detection logic (carrier lookup, known-scam number DB, ML score) |
-| 🟡 Medium | **Phone call integration** | Hook into Android's `CallLog` and `TelecomManager` via an Expo Dev Client build (not available in Expo Go) — requires ejecting to a development build |
-| 🟡 Medium | **Push notifications for incoming calls** | Real-time fraud alerts need a background service + push; not possible in Expo Go, needs dev build |
-| 🟢 Low | **Auth / user accounts** | Persist call history and preferences per user |
-| 🟢 Low | **Contacts sync** | Pull from the device address book and pre-score known contacts |
-| 🟢 Low | **Reporting flow** | Let users flag a number as fraud to feed back into the risk model |
-
-> **Key constraint:** Features that intercept actual phone calls (live analysis, incoming-call alerts) require an **Expo Development Build** (not Expo Go). The current Expo Go setup is sufficient for building and testing the UI layer, but native telephony plugins need a custom dev client.
+| **Phase 0: Real Acoustic Audio Loop** | ✅ Completed | 16kHz PCM capture, RMS volume monitor, Speaker-Nudge banner UX |
+| **Phase 0: Realtime STT Pipeline** | ✅ Completed | Sarvam AI `saaras:v4` WebSocket proxy, 22 Indian languages + Hinglish/Tanglish |
+| **Phase 0: Threat Engine & Fail-Safe** | ✅ Completed | Sarvam Prism (`sarvam-prism`) via `/api/analyze`, 5-utterance sliding window, offline fail-safe fallback |
+| **Phase 0: Voice Alert & 1930 Report** | ✅ Completed | Bulbul v4 Flash (`/api/alert-audio`), Mayura translate (`/api/translate`), Sarvam 105B summary (`/api/call-summary`) |
+| **Phase 0: Adaptive Cost Gating** | ✅ Completed | Continuous (120s) ➔ Downshifted Burst (30s / 2m) ➔ Re-escalation |
+| **Phase 0: Dynamic i18n & Tiered Haptics** | ✅ Completed | English/Hindi/Tamil auto-switch, escalating haptic warning pulse |
+| **Phase 0: Telemetry & Latency Instrumentation** | ✅ Completed | Supabase RLS logging via Drizzle ORM, on-screen debug readout |
+| **Phase 0: Interactive Demo Simulator** | ✅ Completed | Multi-scenario tester (`demo.tsx`) for CBI, FedEx, TNEB & Bank scams |
+| **Phase 1: Android Dev Client & Call State Triggers** | 🟡 Next | `TelephonyCallback` & VoIP `NotificationListenerService` integration |
+| **Phase 1: Native Audio Tap (CallScreeningService)** | 🟡 Next | Custom native module for direct in-call audio screening |
+| **Phase 2: Community Threat Intelligence** | 🟢 Planned | Crowd-sourced scam number reporting & sync |

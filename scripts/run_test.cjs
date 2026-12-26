@@ -18,6 +18,6 @@ require.extensions['.ts'] = function (module, filename) {
   module._compile(result.outputText, filename);
 };
 
-const testFile = process.argv[2] || './scripts/src/verifySafetyEngine.ts';
+const testFile = process.argv[2] || './src/verifySafetyEngine.ts';
 console.log(`Running test suite: ${testFile}\n`);
 require(path.resolve(process.cwd(), testFile));
