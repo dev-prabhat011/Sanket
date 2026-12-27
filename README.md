@@ -8,7 +8,8 @@
 
 - **⚡ Real-Time STT WebSocket Pipeline (Sarvam AI)**:
   - Proxies 16kHz audio stream chunks to Sarvam AI's Realtime WebSocket API (`wss://api.sarvam.ai/speech-to-text-realtime/ws`).
-  - Powered by the `saaras:v3-realtime` model with `language_code: "unknown"` for automatic language detection across **22 Indian languages** and code-switched speech (**Hinglish**, **Tanglish**).
+  - Powered by the `saaras:v4` model (`mode=codemix`, `language_code=auto`) for automatic language detection across **22 Indian languages** + English and code-switched speech (**Hinglish**, **Tanglish**).
+  - Pairs with **Sarvam Prism** (`/api/analyze`, `~330–400ms` calibrated probabilities, `output_tokens: 0`), **Mayura / Sarvam Translate** (`/api/translate`), **Bulbul v4 Flash** spoken warnings (`/api/alert-audio`), and **Sarvam 105B Conversations** 1930 complaint summaries (`/api/call-summary`).
   - Sub-200ms round-trip latency.
 
 - **🧠 SLM Context Optimization & Indian Scam Vectors**:
