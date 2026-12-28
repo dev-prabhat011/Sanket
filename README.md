@@ -14,7 +14,7 @@
 
 - **🧠 SLM Context Optimization & Indian Scam Vectors**:
   - Dense 5-utterance sliding window (`getSlidingWindow`) with filler word stripping (`removeFillerWords`).
-  - Instructs a Small Language Model (SLM) to evaluate high-signal Indian fraud vectors:
+  - Uses **Sarvam Prism** (`/v2/systemone` Decisions API) via `/api/analyze` to score high-signal Indian fraud vectors with calibrated probabilities (zero free-form text generation):
     - *CBI / Police Impersonation & Digital Arrest orders*
     - *Customs / FedEx parcel seizure claims*
     - *Urgent Electricity (TNEB) power disconnection threats*
@@ -64,7 +64,8 @@ graph TD
 
     subgraph Backend ["Node.js API Server (artifacts/api-server)"]
         WSServer["WebSocket Proxy (/api/stt)"]
-        SarvamWS["Sarvam AI Realtime API (saaras:v3-realtime)"]
+        SarvamWS["Sarvam AI Realtime API (saaras:v4)"]
+        SarvamAPIs["Sarvam Prism / Mayura / Bulbul v4 Flash / 105B"]
         TelemetryEndpoint["Telemetry API (/api/telemetry)"]
     end
 
