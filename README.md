@@ -89,17 +89,32 @@ graph TD
 
 ---
 
+## 🧠 Sarvam AI Products & Endpoints
+
+All API calls are proxied through `artifacts/api-server` so `SARVAM_API_KEY` stays strictly server-side:
+
+| Product / Model | Backend Route | Role in Sanket |
+| --- | --- | --- |
+| **Saaras v4** (`saaras:v4`) | `WS /api/stt` | Real-time code-mixed speech-to-text & auto language detection (`mode=codemix`) |
+| **Sarvam Prism** (`sarvam-prism`) | `POST /api/analyze` | Calibrated `noul`/`choice` scoring of 4 scam vectors (`~330–400ms`, `output_tokens: 0`) |
+| **Mayura / Sarvam Translate** (`mayura:v1`, `sarvam-translate:v1`) | `POST /api/translate` | Dynamic warning translation into the caller's detected Indian language |
+| **Bulbul v4 Flash** (`bulbul:v4-flash`) | `POST /api/alert-audio` | Synthesizes spoken `HIGH_RISK` alert audio (web playback live; native `expo-audio` next) |
+| **Sarvam 105B Conversations** (`sarvam-105b-conversations`) | `POST /api/call-summary` | Post-call safety guidance & draft `1930` / `cybercrime.gov.in` complaint summary |
+
+---
+
 ## 🚀 Monorepo Structure
 
 ```
-Call-Shield/
+Sanket/
 ├── artifacts/
-│   ├── api-server/         # Node.js + Express WebSocket proxy server for Sarvam AI
+│   ├── api-server/         # Node.js + Express WebSocket & Sarvam REST proxy server
 │   └── mobile/             # React Native / Expo Mobile Dialer application
 ├── lib/
 │   ├── db/                 # Drizzle ORM schema targeting Supabase with RLS
 │   ├── api-zod/            # Shared Zod validation schemas
 │   └── api-client-react/   # React Query hooks for API client
+├── scripts/                # Safety engine & fail-safe verification suite
 ├── .env.example            # Environment variable template
 └── package.json            # pnpm workspace configuration
 ```
@@ -117,7 +132,7 @@ Call-Shield/
 ```bash
 # Clone repository
 git clone https://github.com/dev-prabhat011/Sanket.git
-cd Call-Shield
+cd Sanket
 
 # Install workspace dependencies
 pnpm install --ignore-scripts
@@ -137,12 +152,20 @@ EXPO_PUBLIC_DOMAIN=http://localhost:3000
 
 ### 4. Running the Development Server
 ```bash
-# Run backend server
+# Run backend server (Node.js v22+ can also pass --env-file=.env)
 pnpm --filter @workspace/api-server dev
 
 # Run mobile app (Expo)
 pnpm --filter @workspace/mobile dev
 ```
+*(No login required; `DATABASE_URL` is optional — telemetry skips DB writes cleanly when unset. Open the Demo simulator at `artifacts/mobile/app/call/demo.tsx` to replay scam scenarios.)*
+
+### 5. Running the Safety & Fail-Safe Test Suite
+```bash
+cd scripts
+node ./run_test.cjs
+```
+Verifies JSON fail-safe holds, multi-vector corroboration, adaptive burst downshifting, and sliding-window continuity (`12/12` passing).
 
 ---
 
