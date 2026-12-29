@@ -98,7 +98,7 @@ All API calls are proxied through `artifacts/api-server` so `SARVAM_API_KEY` sta
 | **Saaras v4** (`saaras:v4`) | `WS /api/stt` | Real-time code-mixed speech-to-text & auto language detection (`mode=codemix`) |
 | **Sarvam Prism** (`sarvam-prism`) | `POST /api/analyze` | Calibrated `noul`/`choice` scoring of 4 scam vectors (`~330–400ms`, `output_tokens: 0`) |
 | **Mayura / Sarvam Translate** (`mayura:v1`, `sarvam-translate:v1`) | `POST /api/translate` | Dynamic warning translation into the caller's detected Indian language |
-| **Bulbul v4 Flash** (`bulbul:v4-flash`) | `POST /api/alert-audio` | Synthesizes spoken `HIGH_RISK` alert audio (web playback live; native `expo-audio` next) |
+| **Bulbul v4 Flash** (`bulbul:v4-flash`, configurable via `SARVAM_TTS_MODEL`) | `POST /api/alert-audio` | Synthesizes spoken `HIGH_RISK` alert audio (supports Sarvam's latest TTS model via env var; web playback live) |
 | **Sarvam 105B Conversations** (`sarvam-105b-conversations`) | `POST /api/call-summary` | Post-call safety guidance & draft `1930` / `cybercrime.gov.in` complaint summary |
 
 ---

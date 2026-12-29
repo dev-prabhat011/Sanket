@@ -288,14 +288,16 @@ export async function translateText(
 }
 
 /**
- * Synthesize a short spoken alert using Bulbul v4 Flash.
+ * Synthesize a short spoken alert via Sarvam TTS.
+ * Defaults to bulbul:v4-flash; set SARVAM_TTS_MODEL (and optional SARVAM_TTS_SPEAKER)
+ * in the server environment to use Sarvam's latest TTS model without exposing preview IDs.
  */
 export async function synthesizeAlertSpeech(
   text: string,
   languageCode: string,
   speaker?: string,
-  timeoutMs = 15000
-): Promise<{ audio_base64: string; model: "bulbul:v4-flash"; language_code: string; request_id?: string }> {
+  timeoutMs = 90000
+): Promise<{ audio_base64: string; model: string; language_code: string; request_id?: string }> {
   const apiKey = getSarvamApiKey();
   if (!apiKey) {
     throw new Error("SARVAM_API_KEY is not configured on api-server");
@@ -303,13 +305,17 @@ export async function synthesizeAlertSpeech(
 
   const normalized = normalizeLanguageCode(languageCode);
   const ttsLanguage = MAYURA_SUPPORTED_LANGS.has(normalized) ? normalized : "en-IN";
+  const envModel = (process.env.SARVAM_TTS_MODEL || "").trim();
+  const ttsModel = envModel || "bulbul:v4-flash";
+  const resolvedSpeaker = speaker || (process.env.SARVAM_TTS_SPEAKER || "").trim() || undefined;
+  const maxChars = envModel ? 500 : 2500;
 
   const payload: Record<string, unknown> = {
-    text: text.slice(0, 2500),
+    text: text.slice(0, maxChars),
     language_code: ttsLanguage,
-    model: "bulbul:v4-flash",
+    model: ttsModel,
   };
-  if (speaker) payload.speaker = speaker;
+  if (resolvedSpeaker) payload.speaker = resolvedSpeaker;
 
   const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
     method: "POST",
@@ -331,7 +337,7 @@ export async function synthesizeAlertSpeech(
 
   return {
     audio_base64: audioBase64,
-    model: "bulbul:v4-flash",
+    model: envModel ? "sarvam-latest-tts" : "bulbul:v4-flash",
     language_code: ttsLanguage,
     request_id: data.request_id,
   };
