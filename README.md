@@ -1,6 +1,6 @@
-# 🛡️ Call-Shield (Sanket)
+# 🛡️ Sanket (Call-Shield)
 
-> **Call-Shield** is a privacy-first, ultra-low-latency threat detection pipeline and React Native (Expo) dialer application designed to protect citizens in India against **Digital Arrest**, police impersonation, and coercive voice-phishing (vishing) scams.
+> **Sanket** is a privacy-first, ultra-low-latency threat detection pipeline and React Native (Expo) dialer application designed to protect citizens in India against **Digital Arrest**, police impersonation, and coercive voice-phishing (vishing) scams.
 
 ---
 
